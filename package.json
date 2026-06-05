@@ -1,0 +1,47 @@
+{
+  "name": "broken-home",
+  "version": "0.0.0",
+  "description": "A 2D interactive narrative game about trauma, memory, and escape.",
+  "author": "Hong Design",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:desktop": "vite build --base ./",
+    "preview": "vite preview",
+    "dist:win": "npm run build:desktop && electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.hongdesign.brokenhome",
+    "productName": "Broken Home",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "BrokenHome-${version}-${arch}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12",
+    "vite": "^8.0.12"
+  },
+  "dependencies": {
+    "phaser": "^4.1.0"
+  }
+}
