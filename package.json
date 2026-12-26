@@ -12,7 +12,9 @@
     "build:desktop": "vite build --base ./",
     "preview": "vite preview",
     "dist:win": "npm run build:desktop && electron-builder --win portable",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "test:play": "node tests/play.mjs",
+    "build:offline": "npm run build && node tools/offline.mjs"
   },
   "build": {
     "appId": "com.hongdesign.brokenhome",
@@ -35,12 +37,14 @@
           ]
         }
       ],
-      "artifactName": "BrokenHome-${version}-${arch}.${ext}"
+      "artifactName": "BrokenHome-${version}-${arch}.${ext}",
+      "icon": "build/icon.ico"
     }
   },
   "devDependencies": {
     "electron": "^39.2.7",
     "electron-builder": "^26.0.12",
+    "playwright-core": "^1.66.1",
     "vite": "^8.0.12"
   },
   "dependencies": {

@@ -1,13 +1,25 @@
 <!doctype html>
-<html lang="zh">
+<html lang="zh-Hant">
   <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Broken Home</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:* ws://127.0.0.1:*;"
+    />
+    <title>破碎之家 ｜ Broken Home</title>
+    <link rel="icon" href="./mark.svg" />
   </head>
   <body>
-    <div id="app"></div>
+    <main id="stage">
+      <div id="world"></div>
+      <div id="grain"></div>
+      <div id="view">
+        <div class="loading">破 碎 之 家　 ·　 載入中 <span id="progress"></span></div>
+      </div>
+      <div id="overlay"></div>
+      <div id="toast" role="status"></div>
+    </main>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

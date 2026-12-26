@@ -1,0 +1,356 @@
+import old from './recovered.json' with { type: 'json' }
+export { old }
+export const chapters = ['', '破碎的家', '記憶碎片', '逃離的邊緣', '重生或破碎']
+export const entry = ['', 'foyer', 'memory', 'escape', 'outside']
+export const newStory = () => ({
+  room: 'foyer',
+  chapter: 1,
+  flags: {},
+  bag: [],
+  fear: 12,
+  decisions: {},
+  mistakes: 0,
+})
+export const score = (s) => s.bag.reduce((n, id) => n + (items[id]?.evidence || 0), 0)
+export const enough = 5
+export const together = (s) => s.decisions.company === 'mother'
+export function ending(s) {
+  const d = s.decisions
+  if (d.report === 'police' && score(s) < enough) return 'pursuit'
+  if (
+    d.care === 'therapy' &&
+    together(s) &&
+    s.fear <= 45 &&
+    s.bag.includes('record') &&
+    d.letter === 'release'
+  )
+    return 'shadow'
+  if (d.report === 'police' && d.care === 'therapy') return 'rebirth'
+  return 'wound'
+}
+const item = (name, icon, evidence, description, sound, lines, fear = 0) => ({
+  name,
+  icon,
+  evidence,
+  description,
+  sound,
+  lines,
+  fear,
+})
+export const items = {
+  glass: item('碎杯', 'glass', 0, '杯底畫著一尾魚。媽媽每年都說，總有一天要去看海。', 'glass', [
+    ...old.ch1Glass,
+    '我｜杯底的小魚還在。那是媽媽第一次帶我去陶藝教室，用小指頭畫的。',
+    '媽媽・那年夏天｜要是妳把魚畫得像了，我就帶妳去海邊。',
+    '我｜我把魚尾補了三次。我們到現在還沒去。',
+  ]),
+  diary: item('日記', 'book', 2, '11 月 6 日。他摔了椅子。媽媽在下一行抄了值班室的分機。', 'page', [
+    ...old.ch1Diary,
+    '日記・十一月六日｜晚餐時，他摔了椅子。樓下的伯伯來按門鈴，媽媽說我們在搬家具。',
+    '日記・十一月七日｜他買了一袋橘子回來，叫我記得把皮剝乾淨。沒人再提椅子的事。',
+    '我｜再往前翻。一樣的兩天，隔幾頁就重來一次。',
+    '旁白｜紙頁黏在一起。最末頁有一行小字，筆跡是母親的。',
+    '媽媽・鉛筆字｜如果妳找不到我，去看妳床頭那隻魚。',
+  ]),
+  photo: item(
+    '折過的合照',
+    'parents',
+    0,
+    '相片背面的約定。敲兩下，等一下，再敲一下，意思是「我在這裡」。',
+    'paper',
+    [
+      ...old.ch1Photo,
+      '我｜那時候爸爸開車，媽媽在前座唱歌。隧道很長，收音機沒了聲音。',
+      '媽媽・回憶｜怕黑就敲我的椅背。兩下，停一停，再一下。我會敲回去。',
+      '我｜相紙被反覆折過。沿著摺痕合上，車裡只剩下我和媽媽。',
+    ],
+  ),
+  wall: item('牆面砸痕紀錄', 'pieces', 1, '量身高的刻痕被新的凹洞截斷，拍下日期與位置。', 'pick', [
+    ...old.ch1WallMark,
+    '我｜那條線是我十歲的身高，旁邊寫著「明年再量」。',
+    '旁白｜她把掌心放在凹陷裡。石膏粉沾上袖口，像一層薄霜。',
+    '我｜拍下來。免得明天，又有人說是我記錯。',
+  ]),
+  menuNote: item(
+    '冰箱便條',
+    'letter',
+    1,
+    '媽媽記下來的日期與摔壞的東西。最後一行寫著「後門，總閘，黃銅鑰匙」。',
+    'paper',
+    [
+      '旁白｜結霜的冰箱上吸著一張採買單。牛奶、米、燈泡，下面卻是一連串日期。',
+      '便條｜九日，窗扣。十六日，盤子兩個。二十一日，電話線。',
+      '我｜我想起她一個人在這裡，握著鉛筆，一件一件數。',
+      '便條｜後門。先開總閘，再找那把黃銅鑰匙。',
+      '我｜她早就在想，怎麼帶我離開。',
+    ],
+  ),
+  fish: item('布做的魚', 'pieces', 0, '布魚的肚子裡夾著剪下的月曆。背面用蠟筆畫了一支蠟燭。', 'pick', [
+    '我｜床邊擱著一隻布做的魚。左眼是顆鈕扣，右眼是個打得很醜的結。',
+    '媽媽・回憶｜只有一顆鈕扣，就讓牠眨一隻眼睛好了。',
+    '我｜她那天笑得連針都拿不住。好久沒聽見那個聲音了。',
+    '旁白｜魚肚裡有東西。線頭一拉，半張月曆滑了出來。',
+    '我｜六月。哪一天被剪掉了？',
+  ]),
+  present: item(
+    '生日禮物',
+    'pieces',
+    0,
+    '音樂盒刻著「六月十八日」。媽媽說抽屜用的是我的生日，月份在前，日期在後。',
+    'box',
+    [
+      ...old.ch2MemoryFragment,
+      '我｜紙盒裡是一隻會轉圈的船。上發條以後，連海浪都動了起來。',
+      '媽媽・記憶｜六月十八日。生日快樂，阿澄。',
+      '我・記憶｜媽媽，妳的抽屜又鎖住了。',
+      '媽媽・記憶｜用妳生日試試。先轉月份，再轉日期。各兩個數字。',
+      '旁白｜歌還沒唱完，客廳傳來一聲巨響。船倒在海浪上。',
+    ],
+    13,
+  ),
+  mobile: item(
+    '摔碎的手機',
+    'glass',
+    1,
+    '未送出的訊息和三段混亂的語音。試著在洗手間的鏡子旁復原錄音。',
+    'panic',
+    [
+      ...old.ch2BrokenPhone,
+      '未寄出的訊息｜小芹，今天可以在妳家睡嗎？如果我沒回，能不能來樓下等我們？',
+      '我｜打到這裡，他把手機從我手裡拿走了。',
+      '旁白｜螢幕忽然亮起。三段語音，時間順序全亂了。',
+      '我｜洗手間有個播音座。還能用嗎？',
+    ],
+    16,
+  ),
+  apology: item(
+    '道歉字條',
+    'letter',
+    1,
+    '「我真的會改。別再跟外面的人說。」紙背是一張搬家估價單。',
+    'paper',
+    [
+      ...old.ch2ApologyNote,
+      '聲音｜……妳也得答應我，別再跟外面的人說。',
+      '我｜小時候，我會把這種紙條壓在枕頭下。那樣晚上就睡得著。',
+      '旁白｜她翻到背面。母親向搬家公司問過價。目的地那一格，還空著。',
+    ],
+    11,
+  ),
+  file: item(
+    '保護令文件碎片',
+    'letter',
+    2,
+    '拼回了姓名和日期。媽媽把副本留給了信任的人。',
+    'paper',
+    [
+      ...old.ch2ProtectionPaper,
+      '我｜這是媽媽的名字。下面……也有我的。',
+      '旁白｜墨水被水暈開，只有背面那一行還能讀。',
+      '媽媽・字跡｜副本在小芹家。妳不用一個人記住全部。',
+    ],
+    14,
+  ),
+  record: item(
+    '復原的錄音',
+    'phone',
+    2,
+    '錄音裡有嘈雜聲、他的威脅，還有我終於聽清的那句「不是我的錯」。',
+    'shadow',
+    [
+      ...old.ch2Recording,
+      '媽媽・錄音｜阿澄，過來。看著我，先吸氣。',
+      '我・錄音｜不是我的錯。',
+      '我｜剛才漏聽了最後那句。原來我那麼小的時候，就已經知道了。',
+    ],
+    18,
+  ),
+  help: item(
+    '求助卡與小鑰匙',
+    'letter',
+    0,
+    '小芹家的電話、樓下值班室分機。銀色小鑰匙只開側廊的門。',
+    'key',
+    [
+      '旁白｜第四個轉輪咬合，抽屜自己向外滑了一寸。',
+      '我｜一張折了四次的卡片。小芹家的電話，樓下值班室分機……還有一把銀色的鑰匙。',
+      ...old.ch2Key,
+      '媽媽・卡片背面｜銀色的開側廊。後門那把是黃銅的，別拿錯。',
+      '我｜她把逃出去的路，一段一段留給了我。',
+    ],
+    6,
+  ),
+}
+const spot = (id, name, x, y, type = 'look') => ({ id, name, x, y, type })
+const obj = (id, x, y) => spot(id, items[id].name, x, y, 'item')
+const go = (id, name, x, y) => spot(id, name, x, y, 'door')
+const hide = (id, name, x, y) => spot(id, name, x, y, 'hide')
+export const rooms = {
+  foyer: {
+    name: '家門前',
+    image: 'foyer',
+    intro: [
+      ...old.ch1DoorIntro,
+      '我｜我叫阿澄。今晚，媽媽沒有像往常一樣到巷口等我。',
+      '我｜她最後一則訊息只有一個字。',
+      '媽媽・簡訊｜走。',
+    ],
+    spots: [
+      spot('bell', '門鈴', 636, 413),
+      go('living', '推開家門', 550, 340),
+      spot('coat', '掛著的外套', 1197, 397),
+    ],
+  },
+  living: {
+    name: '客廳',
+    image: 'living',
+    top: true,
+    intro: [
+      ...old.ch1LivingIntro,
+      '聲音｜誰在外面？給我出來！',
+      '我｜腳步從右邊過來了。先躲進櫃子，等他走遠。',
+    ],
+    spots: [
+      hide('cabinet', '躲進儲物櫃', 957, 241),
+      obj('glass', 549, 424),
+      obj('diary', 787, 396),
+      obj('photo', 427, 377),
+      obj('wall', 885, 157),
+      go('hall', '走廊', 1071, 202),
+    ],
+  },
+  hall: {
+    name: '昏暗走廊',
+    image: 'hall',
+    intro: [...old.ch1HallwayIntro, '我｜她的拖鞋留在走廊上，鞋尖朝著我的房間。'],
+    spots: [
+      go('living', '客廳', 117, 380),
+      go('kitchen', '廚房', 598, 359),
+      spot('scratch', '鏡旁的刮痕', 756, 415),
+      go('child', '我的臥室', 926, 357),
+      spot('locked', '主臥室', 1343, 345),
+    ],
+  },
+  kitchen: {
+    name: '廚房',
+    image: 'kitchen',
+    top: true,
+    intro: [
+      '旁白｜瓦斯爐是冷的。碗裡的飯還冒著白氣。',
+      '我｜她把我那份用另一隻碗蓋起來。就算今天，也還是這樣。',
+    ],
+    spots: [
+      obj('menuNote', 464, 310),
+      spot('rice', '餐桌', 724, 448),
+      hide('pantry', '躲進櫥櫃', 1045, 301),
+      go('hall', '走廊', 596, 652),
+    ],
+  },
+  child: {
+    name: '我的臥室',
+    image: 'child',
+    top: true,
+    intro: [
+      '旁白｜夜風掀起作業本的一角。她上前壓住，那一頁還停在很久以前。',
+      '我｜作文題目是「我的家」。一整頁，只寫了日期。',
+    ],
+    spots: [
+      obj('fish', 448, 323),
+      spot('school', '作業本', 669, 478),
+      hide('bed', '躲進床底', 444, 434),
+      hide('wardrobe', '躲進衣櫃', 1007, 307),
+      go('hall', '走廊', 725, 626),
+      go('memory', '翻開月曆', 835, 303),
+    ],
+  },
+  memory: {
+    name: '那年六月',
+    image: 'child',
+    top: true,
+    intro: [
+      ...old.ch2MemoryRoomIntro,
+      '旁白｜時鐘往回走。床邊那盞早就壞掉的燈，一閃一閃。',
+      '我｜腳踩著地。慢慢吐氣。我可以回到現在。',
+    ],
+    spots: [
+      obj('present', 920, 468),
+      obj('mobile', 673, 426),
+      spot('scribble', '塗鴉', 451, 215),
+      go('loop', '推開房門', 720, 637),
+    ],
+  },
+  loop: {
+    name: '重複的走廊',
+    image: 'lamp',
+    intro: [
+      ...old.ch2MemoryHallwayIntro,
+      '我｜明明是不同的門，卻有一樣的門牌。走到盡頭，又會回到這裡。',
+    ],
+    spots: [
+      go('memory', '我的臥室', 99, 377),
+      go('bath', '洗手間', 574, 359),
+      go('master', '主臥室', 902, 360),
+      go('escape', '走廊盡頭', 1320, 360),
+    ],
+  },
+  bath: {
+    name: '洗手間',
+    image: 'bath',
+    top: true,
+    intro: [
+      '旁白｜水龍頭擰到底，水還是一滴一滴地掉。',
+      '我｜我以前會把水開到最大。這樣，就聽不見外面的聲音。',
+    ],
+    spots: [
+      obj('file', 788, 449),
+      spot('mirror', '霧裡的自己', 827, 279),
+      spot('audio', '語音播音座', 909, 363),
+      go('loop', '回到走廊', 720, 595),
+    ],
+  },
+  master: {
+    name: '主臥室',
+    image: 'master',
+    top: true,
+    intro: [...old.ch2CrackedWallIntro, '我｜床頭櫃的把手上繫著一條線。另一端，一直連到我的手指。'],
+    spots: [
+      obj('apology', 650, 518),
+      spot('drawer', '四位數抽屜鎖', 847, 256),
+      spot('tear', '牆上的裂縫', 929, 172),
+      go('loop', '回到走廊', 735, 626),
+    ],
+  },
+  escape: {
+    name: '側廊',
+    image: 'escape',
+    intro: [
+      '旁白｜銀色的鑰匙轉了半圈。門後又是今晚。',
+      '聲音｜誰讓妳開那扇門的？',
+      '旁白｜那隻布魚從袖子裡掉出來。阿澄彎腰去撿，忽然聽見牆後有人在敲。',
+      '我｜兩下，停一停，再一下。',
+    ],
+    spots: [
+      spot('window', '氣窗', 174, 392),
+      spot('listen', '敲門回應', 510, 369),
+      spot('plan', '牆上的平面圖', 885, 336),
+      go('maze', '打開側門', 1178, 373),
+    ],
+  },
+  outside: {
+    name: '街角候車亭',
+    image: 'city',
+    intro: [
+      '旁白｜門外的雨小了。第一班公車還要四十七分鐘才來。',
+      '我｜我一直以為跑到這裡，故事就會結束。',
+      '旁白｜她在長椅坐下。褲腳沾著泥，手裡還緊緊攥著那把鑰匙。',
+      '我｜得先讓人知道我在哪裡。',
+    ],
+    spots: [
+      spot('call', '聯絡小芹', 369, 383),
+      spot('report', '求助與報案', 614, 542),
+      spot('care', '諮商中心來信', 880, 524),
+      spot('letter', '寫給那年的我', 1067, 328),
+      go('end', '等天亮', 1283, 325),
+    ],
+  },
+}
