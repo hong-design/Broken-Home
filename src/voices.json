@@ -1,0 +1,86 @@
+{
+  "你又想怎樣？": [
+    "vdemand",
+    "Zhiwei"
+  ],
+  "我都是為你好。": [
+    "vgood",
+    "Zhiwei"
+  ],
+  "你不要逼我。": [
+    "vthreat",
+    "Zhiwei"
+  ],
+  "我真的會改。": [
+    "vpromise",
+    "Zhiwei"
+  ],
+  "你為什麼總是不聽話？": [
+    "vblame",
+    "Zhiwei"
+  ],
+  "你在哪裡？": [
+    "vwhere",
+    "Zhiwei"
+  ],
+  "我知道妳在裡面。開門。": [
+    "vopen",
+    "Zhiwei"
+  ],
+  "誰在外面？給我出來！": [
+    "vcome",
+    "Zhiwei"
+  ],
+  "不是我的錯。": [
+    "vguilty",
+    "Hanhan"
+  ],
+  "阿澄，過來。看著我，先吸氣。": [
+    "vair",
+    "Yating"
+  ],
+  "六月十八日。生日快樂，阿澄。": [
+    "vbirthday",
+    "Yating"
+  ],
+  "怕黑就敲我的椅背。兩下，停一停，再一下。我會敲回去。": [
+    "vtunnel",
+    "Yating"
+  ],
+  "我在這裡。": [
+    "vhere",
+    "Yating"
+  ],
+  "要是妳把魚畫得像了，我就帶妳去海邊。": [
+    "vsea",
+    "Yating"
+  ],
+  "阿澄？怎麼還不走？": [
+    "vwait",
+    "Yating"
+  ],
+  "用妳生日試試。先轉月份，再轉日期。各兩個數字。": [
+    "vdate",
+    "Yating"
+  ],
+  "外面下雨了。媽媽，可以吃飯了嗎？": [
+    "vrain",
+    "Hanhan"
+  ],
+  "我也在。": [
+    "vremain",
+    "Hanhan"
+  ],
+  "吃飯的時候，不准看別的地方。": [
+    "vlook",
+    "Zhiwei"
+  ],
+  "只有一顆鈕扣，就讓牠眨一隻眼睛好了。": [
+    "vnod",
+    "Yating"
+  ],
+  "快走，別回頭！": [
+    "vrun",
+    "Yating"
+  ]
+}

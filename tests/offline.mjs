@@ -1,3 +1,5 @@
+import { images } from '../src/paint.js'
+import { tracks } from '../src/sound.js'
 import { chromium } from 'playwright-core'
 import { strict as assert } from 'node:assert'
 import { pathToFileURL } from 'node:url'
@@ -35,7 +37,7 @@ try {
     await ctx.close()
     return { decoded, images }
   })
-  assert.deepEqual(media, { decoded: 24, images: 22 })
+  assert.deepEqual(media, { decoded: tracks.length, images: images.length })
   console.log('Offline media', media)
   // Chromium media events report the playback pipeline without recording system sound.
   const client = await page.context().newCDPSession(page)
@@ -48,7 +50,11 @@ try {
   await k('Enter')
   await k('Enter')
   for (let i = 0; i < 30 && (await page.locator('.dialog').count()); i++) await k('Space')
+  await page.keyboard.down('d')
+  await page.waitForTimeout(170)
+  await page.keyboard.up('d')
   await page.locator('[data-id=living]').click()
+  await page.waitForSelector('[data-mode=talk]')
   for (let i = 0; i < 30 && (await page.locator('.dialog').count()); i++) await k('e')
   await page.waitForSelector('[data-mode=explore][data-room=living]')
   await k('Escape')

@@ -6,7 +6,7 @@ import { strict as assert } from 'node:assert'
 import * as M from '../src/maze.js'
 const dest = resolve(process.env.SHOTS || 'output')
 mkdirSync(dest, { recursive: true })
-const url = process.env.GAME_URL || 'http://127.0.0.1:5183/'
+const url = process.env.GAME_URL || 'http://127.0.0.1:5184/'
 const cdp = process.env.CDP
 const browser = cdp ? await chromium.connectOverCDP(cdp) : await chromium.launch({ channel: 'chrome' })
 const errors = [],
@@ -17,7 +17,7 @@ async function play(route) {
   const p = cdp
     ? browser.contexts()[0].pages()[0]
     : await browser.newPage({ viewport: { width: 1280, height: 720 } })
-  p.setDefaultTimeout(4000)
+  p.setDefaultTimeout(7500)
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url() + ' ' + r.status())
@@ -38,6 +38,9 @@ async function play(route) {
       .locator('[data-id="' + id + '"]')
       .last()
       .click()
+    await p.waitForFunction(() => document.querySelector('main').dataset.walking !== 'yes', null, {
+      timeout: 12500,
+    })
   }
   const talk = async () => {
     for (let n = 0; n < 70; n++) {
@@ -57,6 +60,10 @@ async function play(route) {
     assert.equal(await mode(), 'hide')
     await key('e')
     assert.equal(await mode(), 'hide')
+    if (id === 'cabinet' && route === 'shadow') {
+      await p.waitForTimeout(1700)
+      await mark('01-hiding')
+    }
     await p.waitForSelector('button:has-text("腳步走遠了")', { timeout: 15000 })
     await key('e')
     await talk()
@@ -94,8 +101,15 @@ async function play(route) {
     await doIt('living')
     await mark('01-living')
     await hide('cabinet')
+    if (route === 'wound') {
+      await doIt('glass')
+      await hide('cabinet')
+    }
     if (full) await doIt('wall')
-    await doIt('diary', 'photo')
+    await doIt('diary')
+    await click('photo')
+    if (route === 'shadow') await mark('01-photo')
+    await talk()
     await key('b')
     await click('item-diary')
     await key('Escape')
@@ -114,18 +128,25 @@ async function play(route) {
       await doIt('hall', 'scratch')
     }
     await doIt('child', 'fish')
-    await hide('bed')
+    await hide(route === 'wound' ? 'wardrobe' : 'bed')
     await doIt('memory')
     await chapter(2)
+    if (route === 'shadow') await mark('02-memory')
     await doIt('present')
     if (full) await doIt('mobile')
     await key('q')
     await doIt('loop')
+    if (route === 'wound') await doIt('escape', 'loop')
     if (full) {
       await doIt('bath', 'file', 'audio')
       await doIt('b', 'c', 'a')
       assert.equal(await mode(), 'order')
-      await doIt('a', 'b', 'c', 'loop')
+      await doIt('a', 'b', 'c')
+      await key('b')
+      await click('item-record')
+      await click('replay')
+      await talk()
+      await doIt('loop')
     }
     await doIt('master')
     if (full) await doIt('apology')
@@ -150,6 +171,14 @@ async function play(route) {
     await doIt('window', 'listen', 'answer', 'plan', 'maze', both ? 'mother' : 'alone')
     assert.equal(await mode(), 'maze')
     await mark('03-maze')
+    if (route === 'rebirth') {
+      await key('b')
+      await click('item-diary')
+      await click('replay')
+      await talk()
+      assert.equal(await mode(), 'maze')
+    }
+    assert.equal(!!(await p.locator('main').getAttribute('data-mother')), both)
     await key('Escape')
     await key('Escape')
     const state = async () => p.locator('main').evaluate((el) => ({ ...el.dataset }))
@@ -175,6 +204,7 @@ async function play(route) {
     }
     if (route === 'shadow' && !cdp) {
       await walk(M.path(M.start, M.lockers[2]))
+      await mark('03-follow')
       await key('e')
       await p.waitForFunction(() => document.querySelector('main').dataset.state === '已藏好')
       await key('e')
@@ -192,7 +222,7 @@ async function play(route) {
       await click('retry')
     }
     for (let attempt = 0; attempt < 4; attempt++) {
-      for (const t of [M.fuse, M.brass, M.exit]) {
+      for (const t of [M.fuse, M.brass, route === 'shadow' ? M.windowExit : M.exit]) {
         const s = await state()
         await walk(M.path(Number(s.player), t))
         if ((await mode()) !== 'maze') break
@@ -207,13 +237,17 @@ async function play(route) {
     await mark('04-outside')
     await doIt(
       'call',
+      ...(route === 'shadow' ? ['legal', 'copy'] : []),
       'report',
+      route === 'wound' ? 'muteFamily' : 'reply',
       route === 'wound' ? 'private' : 'police',
       'care',
       route === 'wound' ? 'later' : 'therapy',
+      ...(route === 'wound' ? [] : [both ? 'withMom' : 'withFriend']),
       'letter',
-      route === 'shadow' ? 'release' : 'keep',
+      route === 'shadow' ? 'release' : route === 'pursuit' ? 'face' : 'keep',
       'end',
+      ...(route === 'pursuit' ? ['emergency'] : []),
     )
     assert.equal(await mode(), 'ending')
     assert.equal((await state()).room, route)

@@ -668,3 +668,143 @@ div.bag {
 .point span {
   pointer-events: none;
 }
+
+.maphud {
+  top: 91px;
+}
+.maphud p {
+  font-size: 19px;
+  margin: 7px 0;
+}
+.maphud hr {
+  margin: 13px 0;
+}
+.roles {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.cast {
+  display: block;
+  text-align: center;
+  font-size: 17px;
+  letter-spacing: 1px;
+  font-weight: bold;
+}
+.cast img {
+  display: block;
+  object-fit: cover;
+  object-position: top center;
+  width: 60px;
+  height: 76px;
+  margin-bottom: 5px;
+  filter: drop-shadow(0 1px 5px #000);
+  background: linear-gradient(to bottom, transparent, #5e989842);
+  border-bottom: 2px solid;
+}
+.cast.father {
+  color: #ff8471;
+}
+.cast.father img {
+  background: linear-gradient(to bottom, transparent, #b82c2c54);
+}
+.cast.cheng {
+  color: #a5f1ec;
+}
+.cast.mother {
+  color: #f1c9e4;
+}
+.cast.mother img {
+  background: linear-gradient(to bottom, transparent, #b369a85c);
+}
+.fear {
+  top: 175px;
+  line-height: 1.5;
+  font-size: 17px;
+}
+.fear meter {
+  margin-bottom: 7px;
+}
+.fear meter:nth-of-type(2)::-webkit-meter-optimum-value {
+  background: #c0a270;
+}
+.fear meter:nth-of-type(3)::-webkit-meter-optimum-value {
+  background: #887fac;
+}
+[data-room='loop'] .fear {
+  top: 85px;
+  left: 540px;
+  width: 580px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 10px;
+  padding: 8px 16px;
+  background: #090a1377;
+}
+[data-room='loop'] .fear meter {
+  width: 72px;
+  margin: 0 8px 0 0;
+}
+[data-room='loop'] .fear button {
+  margin: 0;
+}
+[data-room='loop'] .point[data-id='memory'] span {
+  left: 30px;
+}
+.bag img {
+  height: 72px;
+}
+.bag button {
+  padding: 7px;
+}
+.point.hide span {
+  opacity: 1;
+}
+[data-room='child'] .point.hide span {
+  transform: translateX(-50%);
+}
+
+.maphud {
+  top: 85px;
+}
+.maphud p {
+  font-size: 18px;
+  line-height: 1.32;
+  margin: 7px 0;
+}
+.maphud hr {
+  margin: 11px 0;
+}
+.maphud .roles {
+  justify-content: space-around;
+}
+.maphud small {
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+.maphud .cast img {
+  height: 70px;
+}
+.maphud .cast {
+  line-height: 1.15;
+}
+.maphud #risk {
+  font-weight: bold;
+}
+[data-room='maze'] .loc h2 {
+  letter-spacing: 3px;
+}
+[data-room='outside'] .point[data-id='legal'] span {
+  display: block;
+  font-size: 16px;
+  bottom: 53px;
+}
+[data-room='loop'] .fear {
+  top: 37px;
+  left: 500px;
+  width: 580px;
+}
+#alert {
+  max-width: 330px;
+}

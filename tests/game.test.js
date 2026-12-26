@@ -82,13 +82,14 @@ test('collision, escape order, hide, stun and furniture expiry', () => {
   b.step(0.03, 0)
   assert.equal(b.result, undefined)
   b.safe = 0
+  b.him.cool = 0
   b.you.t = b.you.from = b.him.t
   b.step(0.03, -1)
   assert.equal(b.result, 'caught')
 })
 for (const along of [false, true]) {
   test('play maze by movement, ' + (along ? 'together' : 'alone'), () => {
-    const a = new m.Chase(along)
+    const a = new m.Chase(along, 0, () => 0.23)
     for (const dest of [m.fuse, m.brass, m.exit]) {
       for (const t of m.path(a.you.t, dest)) {
         const dir = m.neighbors(a.you.t).indexOf(t)

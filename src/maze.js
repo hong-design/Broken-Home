@@ -17,19 +17,55 @@ export const neighbors = (t) => [t + 1, t + cols, t - 1, t - cols]
 export const start = tile(2, 14),
   fuse = tile(2, 2),
   brass = tile(26, 3),
-  exit = tile(27, 14)
+  exit = tile(27, 14),
+  windowExit = tile(17, 1)
+export const shadows = new Set(
+  [
+    [3, 7],
+    [4, 8],
+    [5, 7],
+    [6, 7],
+    [8, 2],
+    [8, 3],
+    [8, 4],
+    [12, 5],
+    [13, 5],
+    [14, 5],
+    [15, 5],
+    [17, 3],
+    [18, 3],
+    [19, 3],
+    [23, 4],
+    [23, 5],
+    [24, 5],
+    [21, 7],
+    [22, 7],
+    [23, 7],
+    [27, 9],
+    [27, 10],
+    [27, 11],
+    [15, 11],
+    [15, 12],
+    [15, 13],
+    [11, 14],
+    [11, 15],
+    [1, 13],
+    [1, 14],
+    [1, 15],
+  ].map((p) => tile(...p)),
+)
 export const lockers = [tile(5, 1), tile(9, 8), tile(2, 10), tile(24, 6), tile(19, 14)]
 export const gaps = [tile(7, 3), tile(16, 12), tile(22, 3), tile(5, 11)]
 export const chairs = [tile(4, 7), tile(13, 3), tile(19, 7), tile(25, 11)]
 const patrol = [
   [18, 8],
-  [25, 5],
+  [25, 4],
   [24, 13],
   [14, 11],
-  [8, 6],
-  [3, 4],
-  [14, 2],
-  [20, 4],
+  [8, 5],
+  [3, 5],
+  [14, 1],
+  [21, 4],
 ].map((p) => tile(...p))
 export const layout = Array(cols * rows).fill('.')
 function wall(x, y, w, h, material = '#') {
@@ -129,11 +165,16 @@ function sight(a, b, avoid) {
   return true
 }
 export class Chase {
-  constructor(companion = false, retries = 0) {
+  constructor(companion = false, retries = 0, rng = Math.random) {
     this.you = agent(start)
     this.him = agent(patrol[0])
     this.along = companion
-    this.trail = [start, start]
+    this.mom = agent(tile(1, 14))
+    this.rng = rng
+    this.rage = 0
+    this.rest = 0
+    this.tracked = 0
+    this.dark = false
     this.running = false
     this.power = false
     this.key = false
@@ -145,13 +186,16 @@ export class Chase {
     this.safe = 2
     this.hunt = 0
     this.last = start
-    this.target = 1
+    this.target = 1 + Math.floor(rng() * (patrol.length - 1))
     this.relief = Math.min(retries, 3) * 0.024
     this.distance = 16
     this.elapsed = 0
     this.events = []
     this.foot = false
     this.sprint = false
+  }
+  redirect() {
+    this.target = (this.target + 1 + Math.floor(this.rng() * (patrol.length - 1))) % patrol.length
   }
   notify(msg, sfx) {
     this.events.push([msg, sfx])
@@ -163,12 +207,12 @@ export class Chase {
       this.hunt = 0
       if (!this.hidden) this.safe = 1.8
       else {
-        this.target = (this.target + 3) % patrol.length
+        this.redirect()
       }
       this.notify(this.hidden ? '屏住呼吸　·　按 E 離開' : '趁現在走。', 'closet')
     } else if (chairs.includes(t) && !this.blocks.has(t)) {
       this.blocks.set(t, 6)
-      this.notify('椅子擋住了路，快走！', 'bang')
+      this.notify('椅子擋住了路，快走！', 'fall')
     } else this.notify('站在藍色衣櫃或棕色椅子上，再按 E。')
   }
   fire() {
@@ -178,11 +222,13 @@ export class Chase {
       return
     }
     if (this.freeze > 0) return
+    this.rage = 0
+    this.tracked = 0
     this.flash--
     this.freeze = 3.6
     this.hunt = 0
     this.safe = 3.8
-    this.notify('他的腳步停了。', 'shadow')
+    this.notify('爸爸的腳步停了。', 'flicker')
   }
   step(dt, dir, sprint = false) {
     if (this.result) return
@@ -191,17 +237,19 @@ export class Chase {
     const a = this.you,
       b = this.him
     this.elapsed += dt
-    for (const k of ['freeze', 'safe', 'hunt']) this[k] = Math.max(0, this[k] - dt)
+    for (const k of ['freeze', 'safe', 'hunt', 'rage', 'rest']) this[k] = Math.max(0, this[k] - dt)
     for (const [k, v] of this.blocks) v > dt ? this.blocks.set(k, v - dt) : this.blocks.delete(k)
     a.cool = Math.max(0, a.cool - dt)
+    this.mom.cool = a.cool
     this.sprint = sprint && this.stamina > 1 && !this.hidden && dir >= 0
     this.foot = false
     if (!this.hidden && dir >= 0) {
       const n = neighbors(a.t)[dir]
       this.foot = walkable(n) || a.cool > 0
       if (!a.cool && walkable(n)) {
-        this.trail = [a.t, this.trail[0]]
+        const before = a.t
         move(a, n, (this.along ? 0.202 : 0.178) * (this.sprint ? 0.63 : 1))
+        if (this.along) move(this.mom, before, a.period)
         if (a.t === fuse && !this.power) {
           this.power = true
           this.notify('總閘已開　·　去右上方找黃銅鑰匙', 'bang')
@@ -209,15 +257,16 @@ export class Chase {
         if (a.t === brass && !this.key) {
           if (this.power) {
             this.key = true
-            this.notify('拿到鑰匙！到右下角的後門。', 'key')
+            this.notify('鑰匙到手！往右下後門，或上方氣窗。', 'key')
           } else this.notify('電子櫃沒電。先去左上方扳總閘。')
         }
-        if (a.t === exit) {
+        if (a.t === exit || a.t === windowExit) {
           if (this.key) {
+            this.egress = a.t === exit ? 'door' : 'window'
             this.result = 'escaped'
             return
           }
-          this.notify('門上掛著一把黃銅鎖。')
+          this.notify('還缺右上方的黃銅鑰匙。')
         }
       }
     }
@@ -225,6 +274,7 @@ export class Chase {
     const [x, y] = position(a),
       [u, v] = position(b)
     this.distance = Math.hypot(x - u, y - v)
+    this.dark = shadows.has(a.t) && !this.sprint
     if (this.freeze > 0) return
     if (!this.hidden && !this.safe && !gaps.includes(a.t)) {
       if (this.distance < 0.72) {
@@ -232,23 +282,29 @@ export class Chase {
         return
       }
       if (
-        (this.distance < 8 && sight(a.t, b.t, this.blocks)) ||
-        this.distance < (this.sprint ? 6 : 3.2)
+        (this.distance < (this.dark ? 2.5 : 8) && sight(a.t, b.t, this.blocks)) ||
+        this.distance < (this.sprint ? 6 : this.dark ? 1.3 : 3.2)
       ) {
-        if (!this.hunt) this.notify('他聽見了！', 'shadow')
+        if (!this.hunt) this.notify('爸爸發現我了！', 'scream')
         this.hunt = 3.7
         this.last = a.t
       }
     }
+    this.tracked = this.hunt ? this.tracked + dt : 0
+    if (this.tracked > 1.55 && !this.rest) {
+      this.rage = 2.25
+      this.rest = 10
+      this.notify('爸爸怒吼著衝過來了！快閃光或躲藏', 'roar')
+    }
     b.cool = Math.max(0, b.cool - dt)
     if (b.cool) return
     if (this.hunt && b.t === this.last) this.hunt = 0
-    if (b.t === patrol[this.target]) this.target = (this.target + 1) % patrol.length
+    if (b.t === patrol[this.target]) this.redirect()
     const route = path(b.t, this.hunt ? this.last : patrol[this.target], this.blocks, true)
-    if (route.length) move(b, route[0], (this.hunt ? 0.219 : 0.34) + this.relief)
+    if (route.length) move(b, route[0], (this.hunt ? (this.rage ? 0.167 : 0.228) : 0.34) + this.relief)
     else {
       this.hunt = 0
-      this.target = (this.target + 1) % patrol.length
+      this.redirect()
       b.cool = 0.15
     }
   }

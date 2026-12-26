@@ -1,7 +1,7 @@
 import * as M from './maze.js'
 import { rooms } from './story.js'
 export const images =
-  'master living kitchen bath empty hall lamp escape foyer night child crack parents girl friend phone letter pieces glass closet book plan'.split(
+  'master living kitchen bath empty hall lamp escape foyer night child crack parents girl friend phone letter pieces glass closet book plan cheng father mother gift fish mobile tape dent help document'.split(
     ' ',
   )
 const W = 1440,
@@ -77,14 +77,104 @@ function crack(c, ox, oy, scale, ink) {
     for (let j = 0; j < 2; j++) if (rand() < 0.6) line(c, ...ends[i][j], ...ends[i + 1][j], ink, 0.7)
   c.restore()
 }
+// Sample only the border-connected paper, keeping the white shirt intact.
+function isolate(img) {
+  const w = img.width,
+    h = img.height,
+    a = surface(w, h),
+    c = a.getContext('2d')
+  c.drawImage(img, 0, 0)
+  const rgba = c.getImageData(0, 0, w, h),
+    p = rgba.data,
+    q = []
+  function visit(n) {
+    if (n < 0 || n >= w * h) return
+    const i = n * 4
+    if (p[i + 3] && Math.min(p[i], p[i + 1], p[i + 2]) >= 226) {
+      p[i + 3] = 0
+      q.push(n)
+    }
+  }
+  for (let j = 0; j < h; j++) {
+    visit(j * w)
+    visit(j * w + w - 1)
+  }
+  for (let i = 0; i < w; i++) {
+    visit(i)
+    visit((h - 1) * w + i)
+  }
+  for (let i = 0; i < q.length; i++) {
+    const n = q[i]
+    visit(n - 1)
+    visit(n + 1)
+    visit(n - w)
+    visit(n + w)
+  }
+  // Suppress the fine white fringe on the edges of dark hair and sleeves.
+  const alpha = rgba.data.slice()
+  for (let n = w; n < w * (h - 1); n++) {
+    const i = n * 4
+    if (p[i + 3] && (!alpha[i - 1] || !alpha[i + 7] || !alpha[i + 3 - w * 4] || !alpha[i + 3 + w * 4]))
+      p[i + 3] = Math.min(255, Math.max(0, 5 * (226 - Math.min(p[i], p[i + 1], p[i + 2]))))
+  }
+  c.putImageData(rgba, 0, 0)
+  return a
+}
 function portrait(c, img, x, y, h, kind = 'girl', light = 1) {
   c.save()
-  dot(c, x, y, h * 0.2, '#06040abd', h * 0.038)
-  c.filter = 'brightness(' + light + ') saturate(.75)'
-  if (kind === 'man') c.drawImage(img, 0, 0, 1370, 3508, x - h * 0.178, y - h, h * 0.39, h)
-  else if (kind === 'mother') c.drawImage(img, 1400, 340, 1080, 3168, x - h * 0.17, y - h, h * 0.342, h)
-  else c.drawImage(img, x - (h * img.width) / img.height / 2, y - h, (h * img.width) / img.height, h)
+  dot(c, x, y, h * 0.2, '#0505099b', h * 0.036)
+  c.filter = 'brightness(' + light + ') saturate(.88)'
+  const w = (h * img.width) / img.height
+  c.drawImage(img, x - w / 2, y - h, w, h)
   c.restore()
+}
+function snapshot() {
+  const img = surface(490, 352),
+    c = img.getContext('2d'),
+    rand = seed(618)
+  const sky = c.createLinearGradient(0, 0, 0, 225)
+  sky.addColorStop(0, '#88a4a0')
+  sky.addColorStop(1, '#f1c28c')
+  box(c, 0, 0, 490, 352, sky)
+  dot(c, 318, 98, 46, '#ffefbf')
+  glow(c, 318, 98, 130, '#ffdc889b')
+  for (let i = 0; i < 45; i++)
+    dot(c, rand() * 490, rand() * 92, 32 + rand() * 37, '#ffe1bd35', rand() * 4)
+  for (let j = 0; j < 3; j++)
+    for (let x = 0; x < 490; x++) {
+      const y = 136 + 43 * j + 28 * Math.sin(x * 0.016 - 2 * j) + 7 * Math.cos(x * 0.05 + j) + rand() * 5
+      box(c, x, y, 1, 250, ['#958e79', '#6f7662', '#495544'][j])
+    }
+  for (let i = 0; i < 34; i++)
+    dot(c, rand() * 490, 210 + rand() * 56, 14 + rand() * 30, rand() > 0.5 ? '#716537' : '#4d4b2f')
+  box(c, 0, 276, 490, 76, '#998364')
+  for (let i = 0; i < 700; i++) box(c, rand() * 490, 279 + rand() * 70, rand() * 9, 2, '#e1c1942b')
+  for (let j = 0; j < 8; j++) box(c, 29 + j * 68, 220, 5, 70, '#564337')
+  box(c, 0, 222, 490, 7, '#573e31')
+  box(c, 0, 222, 490, 2, '#ceaf89')
+  box(c, 0, 256, 490, 3, '#73523b')
+  return img
+}
+function clinic(c) {
+  veil(c, 0, 0, 1440, 0, '#232631', '#725959', '#c09174', '#52454a')
+  box(c, 0, 510, 1440, 300, '#44353a')
+  for (let i = 0; i < 8; i++) line(c, 0, 516 + i * 36, 1440, 516 + i * 36, '#251d2690', 2)
+  box(c, 302, 72, 650, 310, '#4d3a3b')
+  box(c, 315, 85, 624, 283, '#dbc19e')
+  for (let i = 0; i < 13; i++) box(c, 315, 86 + i * 21, 624, 8, '#68515394')
+  for (let x of [510, 729]) box(c, x, 85, 12, 285, '#604e48')
+  box(c, 275, 366, 698, 19, '#38282b')
+  glow(c, 655, 242, 336, '#ffdf8799')
+  for (let x of [455, 826]) {
+    dot(c, x, 597, 130, '#160f1992', 23)
+    for (let side of [-1, 1]) line(c, x + side * 63, 437, x + side * 84, 600, '#261e28', 13)
+    box(c, x - 87, 321, 174, 147, '#34282d')
+    box(c, x - 78, 330, 156, 128, '#826453')
+    box(c, x - 92, 457, 184, 32, '#372530')
+    box(c, x - 92, 457, 184, 19, '#bd8f6f')
+    box(c, x - 92, 457, 184, 2, '#ffcc95')
+  }
+  veil(c, 0, 0, 0, 810, '#190f1c99', 'transparent', 'transparent', '#140e1c')
 }
 function shore(c) {
   const r = seed(618)
@@ -308,6 +398,10 @@ function floorplan(c) {
       box(c, x + r() * 25, y + r() * 37, r() * 14, 1, r() > 0.5 ? '#23182150' : '#c9bda224')
     if (M.layout[t - M.cols] === '#') box(c, x, y, S, 8, '#130f1f51')
     if (M.layout[t - 1] === '#') box(c, x, y, 5, S, '#100f1b44')
+    if (M.shadows.has(t)) {
+      box(c, x, y, S, S, '#071329cb')
+      for (let k = 3; k < S; k += 10) line(c, x + k, y, x + Math.max(0, k - 6), y + S, '#7cacc92e', 2)
+    }
     if (a === 'T') furniture(c, x, y, S, r)
   }
   for (const [i, j, w, h] of [
@@ -350,38 +444,58 @@ function marker(c, t, txt, col, focus = false) {
   c.textAlign = 'center'
   c.fillText(txt, a, b + 7)
 }
-function figure(c, pos, who, t, walking) {
+function figure(c, art, pos, who, t, walking, flip = false, offset = 0) {
   const [x, y] = pos
+  const [name, color, height] = {
+    father: ['爸爸', '#ff7060', 74],
+    mother: ['媽媽', '#ffbfe5', 62],
+    cheng: ['我', '#8cf6fa', 55],
+  }[who]
+  const px = M.left + (x + 0.5) * M.cell + offset,
+    py = M.top + (y + 0.5) * M.cell
   c.save()
-  c.translate(M.left + (x + 0.5) * M.cell, M.top + (y + 0.5) * M.cell)
-  const enemy = who === 'man',
-    mother = who === 'mother',
-    coat = enemy ? '#160e19' : mother ? '#bd9aa9' : '#a5dddd'
-  if (enemy) c.scale(1.23, 1.23)
-  dot(c, 0, 6, 14, '#0a0b13a8', 11)
-  const sway = walking ? Math.sin(t * 16) * 4 : 0
-  for (const d of [-1, 1]) {
-    dot(c, d * 5, 10 + d * sway, 4, '#17151c', 6)
-    dot(c, d * 10, 3 - d * sway, 4, coat, 7)
-  }
-  dot(c, 0, 3, 10, coat, 11)
-  dot(c, 0, -4, 11, enemy ? '#100d14' : '#211c26', 12)
-  dot(c, 0, -1, 8, enemy ? '#170e14' : '#ebcdb5', 7)
-  dot(c, 0, -9, 10, enemy ? '#0b0b0e' : '#251e29', 6)
-  line(c, -8, -9, -2, -3, '#221b26', 4)
-  for (let d of [-1, 1]) dot(c, d * 4, 0, 1.5, enemy ? '#ff4029' : '#221f2c')
-  if (!enemy) {
-    line(c, -5, -23, 0, -19, coat, 3)
-    line(c, 5, -23, 0, -19, coat, 3)
-  }
+  c.translate(px, py)
+  c.shadowBlur = 10
+  c.shadowColor = color
+  dot(c, 0, 12, 17, color, 6)
+  dot(c, 0, 12, 14, '#161423', 4)
+  c.save()
+  if (flip) c.scale(-1, 1)
+  c.rotate(walking ? Math.sin(t * 14) * 0.04 : 0)
+  const h = height + (walking ? Math.sin(t * 24) * 1.8 : 0)
+  const w = (h * art[who].width) / art[who].height
+  c.drawImage(art[who], -w / 2, 15 - h, w, h)
+  c.restore()
+  c.shadowBlur = 0
+  c.font = 'bold 15px "Microsoft JhengHei"'
+  c.textAlign = 'center'
+  const width = who === 'cheng' ? 25 : 40
+  let u = who === 'mother' ? -16 : who === 'cheng' ? 8 : 0
+  const v = who === 'mother' ? 35 : 17 - height - 6
+  box(c, u - width / 2, v - 15, width, 20, '#070a10ec')
+  c.fillStyle = color
+  c.fillText(name, u, v)
   c.restore()
 }
-function chase(c, m, t, soft) {
+function chase(c, m, t, soft, art) {
+  const [px, py] = M.position(m.you)
+  const lamp = c.createRadialGradient(
+    M.left + (px + 0.5) * 39,
+    M.top + (py + 0.5) * 39,
+    70,
+    M.left + (px + 0.5) * 39,
+    M.top + (py + 0.5) * 39,
+    395,
+  )
+  lamp.addColorStop(0, '#ffe6c41c')
+  lamp.addColorStop(1, '#06081155')
+  box(c, M.left, M.top, M.cell * M.cols, M.cell * M.rows, lamp)
   for (const k of M.lockers) marker(c, k, '藏', '#95d9e1')
   for (const k of M.gaps) marker(c, k, '隙', '#d8c4a3')
   for (const k of M.chairs) marker(c, k, m.blocks.has(k) ? '擋' : '椅', '#d8a471')
   marker(c, M.fuse, m.power ? '開' : '閘', m.power ? '#afc3b3' : '#ffdc84', !m.power)
   marker(c, M.brass, m.key ? '空' : '鑰', m.key ? '#afc3b3' : '#ffdc84', m.power && !m.key)
+  marker(c, M.windowExit, '窗', '#9af4b6', m.key)
   marker(c, M.exit, '門', '#9af4b6', m.key)
   const [x, y] = M.position(m.you),
     [a, b] = M.position(m.him)
@@ -393,9 +507,16 @@ function chase(c, m, t, soft) {
     m.freeze ? '#b0d4ec88' : '#ef281b9c',
   )
   glow(c, M.left + M.cell * (x + 0.5), M.top + M.cell * (y + 0.5), 88, '#f4dda853')
-  if (m.along && !m.hidden && m.trail[0] !== m.you.t) figure(c, M.xy(m.trail[0]), 'mother', t, m.foot)
-  figure(c, [a, b], 'man', t, !m.freeze && m.running)
-  if (!m.hidden) figure(c, [x, y], 'girl', t, m.foot)
+  const [mx, my] = M.position(m.mom)
+  if (m.along && !m.hidden) {
+    const X = (u) => M.left + M.cell * (u + 0.5),
+      Y = (u) => M.top + M.cell * (u + 0.5)
+    line(c, X(mx), Y(my), X(x), Y(y), '#ffd9ed88', 2)
+    figure(c, art, [mx, my], 'mother', t, m.foot, mx > x, Math.abs(mx - x) < 0.6 ? -14 : 0)
+  }
+  figure(c, art, [a, b], 'father', t, !m.freeze && m.running, a > x)
+  if (!m.hidden)
+    figure(c, art, [x, y], 'cheng', t, m.foot, mx > x, m.along && Math.abs(mx - x) < 0.6 ? 9 : 0)
   else marker(c, m.you.t, '我', '#fff5d0', true)
   if (m.freeze > 3.3)
     box(c, 0, 0, W, H, 'rgba(218,229,255,' + (m.freeze - 3.3) * (soft ? 0.3 : 1.6) + ')')
@@ -406,6 +527,12 @@ export class Painter {
     this.c = this.tex.context
     scene.add.image(0, 0, 'world').setOrigin(0)
     this.art = Object.fromEntries(images.map((k) => [k, scene.textures.get(k).getSourceImage()]))
+    this.cast = {}
+    for (const key of ['cheng', 'mother', 'father']) {
+      this.art[key] = isolate(this.art[key])
+      this.cast[key] = this.art[key].toDataURL()
+    }
+    this.snapshot = snapshot()
     this.bg = surface()
     const r = seed(95)
     this.dust = Array.from({ length: 126 }, () => [r() * W, r() * H, 0.35 + r() * 1.6])
@@ -420,21 +547,48 @@ export class Painter {
       c.filter = 'brightness(1.53) saturate(.83)'
       c.drawImage(art.foyer, -185, -193, 2980, 1277)
       c.filter = 'none'
-      portrait(c, art.girl, 988, 778, 426, 'girl', 0.84)
+      portrait(c, art.cheng, 988, 778, 426, 'girl', 0.84)
       veil(c, 0, 0, 1310, 0, '#06080dfb', '#090a11e5', '#090b1380', 'transparent', '#06081450')
       veil(c, 0, 0, 0, H, '#06070fb0', 'transparent', 'transparent', '#06070f48', '#05070dfe')
       crack(c, 1357, 107, 0.94, '#d6e0f02c')
       crack(c, 24, 691, 0.7, '#b0bbc127')
     } else if (id === 'maze') {
       floorplan(c)
+      const r = seed(88)
+      // Worn floorboards, trailing footprints and the light from the two exits.
+      for (let n = 0; n < 16; n++) {
+        const x = 174 + n * 33,
+          y = 384 + Math.sin(n * 2) * 7
+        dot(c, x, y, 6, '#27141966', 3)
+        dot(c, x - 9, y, 2, '#27141966', 3)
+      }
+      for (let i = 0; i < 5; i++) {
+        const x = 697 + i * 10
+        line(c, x, 119, x - 83, 233, '#bddcf016', 5)
+      }
+      for (let t of [M.tile(12, 9), M.tile(5, 2), M.tile(20, 14), M.tile(26, 7)]) {
+        const [a, b] = M.xy(t)
+        for (let n = 0; n < 12; n++) {
+          const x = M.left + M.cell * a + r() * 58,
+            y = M.top + M.cell * b + r() * 24
+          line(c, x, y, x + r() * 10, y + r() * 7, '#ecd4b93e', 1.6)
+        }
+      }
     } else if (['outside', 'wound', 'pursuit', 'shadow', 'rebirth'].includes(id)) {
       if (id === 'shadow') {
         shore(c)
-        portrait(c, art.girl, 996, 713, 369, 'girl', 0.94)
-        portrait(c, art.parents, 1140, 713, 413, 'mother', 0.91)
+        portrait(c, art.cheng, 996, 713, 369, 'girl', 0.94)
+        portrait(c, art.mother, 1140, 713, 413, 'mother', 0.91)
       } else if (id === 'rebirth') breakfast(c)
       else if (id === 'outside') {
         city(c, false)
+        c.save()
+        c.translate(526, 315)
+        c.rotate(-0.07)
+        box(c, -46, -53, 92, 108, '#aca18d')
+        box(c, -23, -59, 46, 14, '#e5d7a994')
+        for (let j = 0; j < 6; j++) box(c, -33, -34 + j * 13, j % 3 ? 64 : 41, 3, '#564945')
+        c.restore()
         c.drawImage(art.phone, 278, 311, 155, 155)
         c.drawImage(art.letter, 807, 469, 110, 110)
         c.drawImage(art.book, 546, 488, 129, 129)
@@ -442,13 +596,13 @@ export class Painter {
         c.filter = 'brightness(1.85)'
         c.drawImage(art.lamp, -1508, -154, 3250, 1392)
         c.filter = 'none'
-        portrait(c, art.girl, 1032, 753, 388, 'girl', 0.61)
+        portrait(c, art.cheng, 1032, 753, 388, 'girl', 0.61)
         glow(c, 1008, 250, 257, '#fab98832')
       } else {
         c.filter = 'brightness(1.65)'
         c.drawImage(art.night, 20, -225, 3110, 1332)
         c.filter = 'none'
-        portrait(c, art.parents, 1015, 772, 593, 'man', 0.12)
+        portrait(c, art.father, 1015, 772, 593, 'man', 0.12)
         glow(c, 1008, 392, 292, '#e0362917')
       }
       if (id !== 'outside') veil(c, 0, 0, 1160, 0, '#090a10', '#090a10eb', '#070710ad', 'transparent')
@@ -474,8 +628,6 @@ export class Painter {
         c.drawImage(art.crack, 0, 204, 1440, 378)
         c.globalAlpha = 1
       }
-      const x = { foyer: 344, hall: 407, loop: 724, escape: 693 }[id]
-      portrait(c, art.girl, x, id === 'foyer' ? 566 : 548, 211, 'girl', 0.75)
       veil(c, 0, 0, 0, H, '#090b10', '#090b10bb', 'transparent', 'transparent', '#090b10bb', '#090b10')
     }
     c.restore()
@@ -492,7 +644,7 @@ export class Painter {
     }
     const room = rooms[id],
       soft = g.opt.soft
-    const fear = room && g.s.chapter === 2 ? g.s.fear / 100 : 0
+    const fear = room && g.s.chapter === 2 ? Math.max(g.s.fear, g.s.anxiety, g.s.sadness) / 100 : 0
     const risk = g.risk || 0
     c.save()
     if (!soft && risk > 0.5) c.translate(Math.sin(t * 48) * risk * 3, Math.cos(t * 39) * risk * 2)
@@ -503,9 +655,28 @@ export class Painter {
       c.translate(-720, -405)
     }
     c.drawImage(this.bg, 0, 0)
-    if (id === 'maze') chase(c, g.maze, t, soft)
+    if (id === 'outside' && g.therapyRoom) {
+      clinic(c)
+      portrait(c, this.art.cheng, 571, 593, 360, 'girl', 0.8)
+      if (g.actor?.startsWith('爸爸')) {
+        c.save()
+        c.globalAlpha = 0.42
+        c.filter = 'blur(12px) brightness(.12)'
+        c.drawImage(this.art.father, 752, 117, 158, 462)
+        c.restore()
+      }
+    }
+    if (id === 'maze') chase(c, g.maze, t, soft, this.art)
     else if (id === 'title') {
       glow(c, 988, 142, 288, 'rgba(255,177,99,' + (0.15 + Math.sin(t * 3) * 0.034) + ')')
+      if (!soft) {
+        const darkness = 0.5 + 0.5 * Math.sin(t * 0.53)
+        c.save()
+        c.globalAlpha = 0.23 * darkness
+        c.filter = 'blur(7px) brightness(.08)'
+        c.drawImage(this.art.father, 1018, 183, 187, 600)
+        c.restore()
+      }
     } else if (room?.top) {
       const p = g.cursor
       let light = c.createRadialGradient(p.x, p.y, 26, p.x, p.y, 475)
@@ -519,9 +690,72 @@ export class Painter {
         c.globalAlpha = 1
       }
     }
+    if (room && g.floor && !g.hiding) {
+      const p = g.floor.player
+      const h = room.top ? 92 + (p.y - 350) * 0.095 : 212
+      const search = g.search
+      if (g.mode === 'explore' && search?.away <= 0) {
+        const father = search.father
+        glow(c, father.x, father.y - h * 0.44, h, '#b5231b44')
+        portrait(c, this.art.father, father.x, father.y, h * 1.35, 'father', 0.65)
+      }
+      glow(c, p.x, p.y - h * 0.48, h * 1.35, '#fae0bd22')
+      c.save()
+      c.translate(p.x, p.y)
+      if (g.facing < 0) c.scale(-1, 1)
+      if (g.moving) c.rotate(0.03 * Math.sin(t * 14))
+      portrait(
+        c,
+        this.art.cheng,
+        0,
+        0,
+        h + (g.moving ? 2.5 * Math.sin(t * 21) : 0.7 * Math.sin(t * 3)),
+        'girl',
+        0.94,
+      )
+      c.restore()
+      if (g.mode === 'explore') {
+        dot(c, p.x, p.y + 3, 11, '#9aeeee99', 2)
+        if (g.s.chapter === 2 && g.cool > 0) {
+          c.save()
+          c.strokeStyle = '#9ee9dfaa'
+          c.lineWidth = 2
+          c.beginPath()
+          c.arc(p.x, p.y - h * 0.44, h * 0.55 + Math.sin((g.cool * pi) / 4) * 45, 0, pi * 2)
+          c.stroke()
+          c.restore()
+        }
+      }
+      if (id === 'escape' && g.s.flags.listen) {
+        portrait(c, this.art.mother, Math.max(74, p.x - 85), 554, 233, 'mother', 0.85)
+      }
+      if (fear) {
+        if (id === 'loop' || g.dip > 0 || fear > 0.6) {
+          c.save()
+          c.globalAlpha = Math.min(0.66, 0.09 + fear * 0.38 + (g.dip || 0) * 0.6)
+          c.filter = 'blur(8px) brightness(.08)'
+          const z = id === 'loop' ? 220 + p.x * 0.18 : 275
+          c.drawImage(this.art.father, id === 'loop' ? 1160 : 855, 551 - z, z * 0.36, z)
+          c.restore()
+        }
+        if (!soft && g.dip > 0) box(c, 0, 0, W, H, 'rgba(2,4,10,' + g.dip + ')')
+        if (!soft && fear > 0.42) {
+          for (let y = 125; y < 640; y += 7) {
+            const delta = 8 * fear * Math.sin(t * 2 + y * 0.033)
+            c.drawImage(c.canvas, 12, y, W - 24, 7, 12 + delta, y, W - 24, 7)
+          }
+        }
+        box(c, 0, 0, W, H, 'rgba(11,17,40,' + g.s.sadness * 0.002 + ')')
+      }
+    }
+    if (id === 'outside' && g.mode === 'explore') {
+      portrait(c, this.art.cheng, 754, 696, 277, 'girl', 0.86)
+      if (g.s.decisions.company === 'mother') portrait(c, this.art.mother, 966, 696, 300, 'mother', 0.83)
+      if (g.s.decisions.call) portrait(c, this.art.friend, 480, 709, 308, 'friend', 0.82)
+    }
     if (id !== 'maze' && !soft) {
       for (const [x, y, r] of this.dust) {
-        if (id === 'outside') {
+        if (id === 'outside' && !g.therapyRoom) {
           const v = (y + t * 320 * r) % H
           line(c, x, v, x - 6, v + 21 * r, '#d8edff33')
         } else dot(c, (x + t * r * 3) % W, (H + y - ((t * r * 4) % H)) % H, r * 0.81, '#ffedc64c')
@@ -544,8 +778,62 @@ export class Painter {
     if (g.shock > 0) {
       if (!soft && g.shock > 0.86) box(c, 0, 0, W, H, '#02020aaf')
       c.globalAlpha = Math.min(soft ? 0.26 : 0.79, g.shock)
-      portrait(c, this.art.parents, 1020, 726, 607, 'man', 0.1)
+      portrait(c, this.art.father, 1020, 726, 607, 'man', 0.1)
       c.globalAlpha = 1
+    }
+    if (g.mode === 'talk') {
+      const age = t - g.memoryStart
+      const memory = g.icon === 'parents'
+      const recalled =
+        g.s.chapter < 3 &&
+        (g.icon || g.actor?.includes('回憶') || g.actor === '聲音' || g.actor === '爸爸')
+      if (recalled && !memory) {
+        const role = g.actor.startsWith('媽媽')
+          ? 'mother'
+          : g.actor === '聲音' || g.actor.startsWith('爸爸') || g.icon === 'book' || g.icon === 'dent'
+            ? 'father'
+            : 'cheng'
+        c.save()
+        c.filter = 'blur(' + (g.s.chapter === 2 ? 11 : 5) + 'px) brightness(.19)'
+        c.globalAlpha = 0.6
+        c.drawImage(this.art[role], 954 + 9 * Math.sin(t * 0.65), 116, 181, 510)
+        c.restore()
+      }
+      if (memory) {
+        c.save()
+        c.translate(717, 302 + (soft ? 0 : Math.max(0, 1 - age) * 80))
+        c.rotate(-0.048)
+        const split = soft ? 0 : Math.min(1, Math.max(0, (age - 1.3) * 0.5))
+        for (const side of [-1, 1]) {
+          c.save()
+          c.translate(side * split * 20, side * split * 12)
+          if (side === 1) c.rotate(split * 0.13)
+          c.beginPath()
+          c.moveTo(60, -228)
+          for (let i = 0; i <= 22; i++) c.lineTo(60 + Math.sin(i * 17) * 7, -228 + i * 21)
+          c.lineTo(side * 310, 240)
+          c.lineTo(side * 310, -228)
+          c.closePath()
+          c.clip()
+          box(c, -264, -210, 528, 420, '#d8c7a6')
+          c.drawImage(this.snapshot, -245, -192)
+          portrait(c, this.art.mother, -141, 142, 299, 'mother', 1)
+          portrait(c, this.art.cheng, -38, 143, 226, 'girl', 1)
+          portrait(c, this.art.father, 157, 141, 321, 'father', 1 - split * 0.73)
+          box(c, -245, -192, 490, 352, '#92592423')
+          c.restore()
+        }
+        c.fillStyle = '#554435'
+        c.font = '20px Georgia'
+        c.fillText('06  /  18', -219, 194)
+        c.restore()
+      }
+      if (id === 'escape' && (!g.icon || g.icon === 'plan')) {
+        if (g.actor === '媽媽' || g.actor === '我' || g.actor === '爸爸') {
+          const who = g.actor === '媽媽' ? 'mother' : g.actor === '爸爸' ? 'father' : 'cheng'
+          portrait(c, this.art[who], g.actor === '我' ? 470 : 968, 600, 490, who, 0.92)
+        }
+      }
     }
     if (g.hiding) {
       veil(
@@ -562,7 +850,9 @@ export class Painter {
         '#030305ff',
         '#030305ff',
       )
-      portrait(c, this.art.parents, 200 + g.hideTime * 225, 661, 454, 'man', 0.28)
+      const h = g.search
+      portrait(c, this.art.father, 720 + (1 - 2 * h.progress) * 955 * h.direction, 680, 540, 'man', 0.37)
+      for (let j = 0; j < 4; j++) box(c, 0, 330 + 45 * j, W, 10, '#050607cf')
       box(c, 0, 0, W, 318, '#060608')
       box(c, 0, 486, W, 325, '#060608')
     }

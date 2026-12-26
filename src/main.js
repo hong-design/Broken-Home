@@ -2,7 +2,8 @@ import Phaser from 'phaser'
 import './style.css'
 import { asset } from './files.js'
 import { images, Painter } from './paint.js'
-import { Sound } from './sound.js'
+import { Floor, Search, Patrol, follow, distance } from './house.js'
+import { Sound, speech } from './sound.js'
 import { Chase, position, lockers, gaps, chairs } from './maze.js'
 import { old, chapters, rooms, entry, newStory, items, score, together, ending } from './story.js'
 import { endings, outsideAction } from './finale.js'
@@ -69,12 +70,14 @@ const dialogues = {
   ],
   tear: [...old.ch2WallCrack, ...old.ch2CharacterCrackedWall],
   window: [
-    '旁白｜氣窗打不開。窗外有一根垂下來的電線，末端纏著黃膠帶。',
+    '旁白｜氣窗向外推開了一條縫。外面有消防梯，鎖扣缺了半圈黃銅漆。',
+    '我｜這裡跟後門用同一把鑰匙。繞回上方爬氣窗，或從右下方走後門。',
     '我｜停電了。得去左上角的配電間開總閘，電子鑰匙櫃才會通電。',
   ],
   plan: [
     '旁白｜鉛筆畫的箭頭從左下角出發，繞過幾排沉重的家具。',
-    '我｜左上角開總閘，右上角拿鑰匙。後門在右下角。',
+    '我｜左上角開總閘，右上角拿鑰匙。後門在右下角，氣窗在上方。',
+    '我｜白襯衫，灰頭髮……爸爸在樓梯口。藍黑色陰影裡，慢慢走他才不容易看見我。',
     '媽媽・字跡｜藍色衣櫃可以躲，牆縫他過不去。真的太近，就用相機閃光燈。',
   ],
   listen: [
@@ -108,6 +111,7 @@ class Game {
     this.cool = 0
     this.keys = new Set()
     this.clock = 0
+    this.patrol = new Patrol()
     this.mode = ''
     this.panel = ''
     this.menu()
@@ -156,6 +160,7 @@ class Game {
   }
   clearKeys() {
     this.held = []
+    this.nudge = null
     this.keys.clear()
     this.tap = -1
   }
@@ -186,6 +191,11 @@ class Game {
   show(mode, html) {
     if (mode !== 'explore') $('#toast').classList.remove('on')
     this.mode = mode
+    this.moving = false
+    this.walkTo = null
+    stage.dataset.walking = 'no'
+    if (mode !== 'talk' && mode !== 'order') this.sound.speak()
+    if (mode !== 'explore') this.sound.loop('walk', null)
     stage.dataset.mode = mode
     stage.dataset.room = this.background
     view.innerHTML = html
@@ -200,6 +210,7 @@ class Game {
     this.sound.quiet()
     this.sound.music('box')
     this.background = 'title'
+    this.therapyRoom = false
     this.risk = 0
     this.hiding = false
     this.shock = 0
@@ -217,6 +228,9 @@ class Game {
   }
   newGame() {
     this.s = newStory()
+    this.patrol = new Patrol()
+    this.patrolTime = 28
+    this.floor = null
     save('chapters', {})
     this.enter('foyer', 1)
   }
@@ -252,9 +266,9 @@ class Game {
     } else if (panel === 'help') {
       title = '操作教學'
       html =
-        `<div class="help"><p><b>調查</b>　點選光點，或方向鍵切換、E 確認。白色是物件，金色是出口，藍色可以躲藏。</p>
+        `<div class="help"><p><b>調查</b>　方向鍵或 WASD 走近，E 調查。也可直接點光點，或 Tab 選取後按 E。白色是物件，金色是出口，藍色可以躲藏。</p>
      <p><b>對話</b>　點擊、E、空白或 Enter 快進文字及翻頁。B 檢視線索，Esc 暫停。F11 全螢幕。</p>
-     <p><b>危險</b>　腳步逼近時，選中藍色藏身處按 E 躲好。等他走遠再離開。記憶中按 Q 深呼吸，避免恐懼滿溢。</p>
+     <p><b>危險</b>　腳步逼近時，走近藍色藏身處按 E。等他走遠再離開。記憶中按 Q 深呼吸，平復恐懼、焦慮和抑鬱。</p>
      <p><b>追逐</b>　WASD 或方向鍵移動，Shift 跑，F 閃光。到「藏」按 E 躲藏或離開，在「椅」按 E 推倒。可穿過「隙」。</p>
      <p><b>存檔</b>　每次調查後自動保存。結局後可以從已到過的章節重新選擇。</p></div>` + back
     } else if (panel === 'archive') {
@@ -294,7 +308,14 @@ class Game {
       const it = items[panel.slice(5)]
       title = it.name
       html =
-        pic(it.icon, 'object') + '<p>' + it.description + '</p><p>證據　+' + it.evidence + '</p>' + back
+        pic(it.icon, 'object') +
+        '<p>' +
+        it.description +
+        '</p><p>證據　+' +
+        it.evidence +
+        '</p>' +
+        (it.lines.some((l) => speech[l.split('｜')[1]]) ? button('replay', '▶　重聽這段記憶') : '') +
+        back
     }
     overlay.innerHTML = `<div class="modal ${panel}"><small>B R O K E N　 H O M E</small><h2>${title}</h2>${html}</div>`
     this.focus()
@@ -330,6 +351,12 @@ class Game {
       if (k === 'b' && ['maze', 'explore', 'lock', 'order'].includes(this.mode))
         return this.action('bag')
       if (k === 'q' && this.mode === 'explore' && this.s.chapter === 2) return this.breathe()
+      if (this.mode === 'explore' && this.floor && k in directions) {
+        this.walkTo = null
+        stage.dataset.walking = 'no'
+        this.nudge = k
+        return
+      }
       if (this.mode === 'maze') {
         if (k in directions) {
           this.held.push(k)
@@ -372,6 +399,18 @@ class Game {
       return
     }
     this.sound.tone(390, 0.056, 0.035, 160)
+    if (id === 'replay') {
+      const it = items[this.panel.slice(5)]
+      const was = this.mode
+      this.close()
+      const restore = () => {
+        if (was === 'maze') return this.returnMaze()
+        if (was === 'lock') return this.lock()
+        if (was === 'order') return this.order()
+        this.explore()
+      }
+      return this.say(it.lines, restore, it.icon)
+    }
     if (id === 'back') {
       return this.prevPanel ? this.open(this.prevPanel) : this.close()
     }
@@ -413,25 +452,35 @@ class Game {
         save('chapters', states)
       }
       if (!valid(s)) return this.menu()
-      this.s = s
+      this.s = { anxiety: 8, sadness: 5, ...s }
+      this.floor = null
+      this.patrol = new Patrol()
+      this.patrolTime = 28
       return this.enter(s.room)
     }
     if (id === 'retry') {
       if (this.s.room === 'maze') return this.startMaze()
-      if (this.s.chapter === 2) this.s.fear = 34
+      if (this.s.chapter === 2) Object.assign(this.s, { fear: 34, anxiety: 20, sadness: 14 })
+      this.search = null
+      this.floor = new Floor(this.s.room)
       this.s.mistakes++
       return this.explore()
     }
     if (this.mode === 'choice') return this.options.find((o) => o[0] === id)?.[3]()
     if (this.mode === 'talk') return this.next()
     if (this.mode === 'hide') {
-      if (this.hideTime < 4.6) {
+      if (!this.search.passed) {
         this.tip('再等一下，讓腳步走遠。', 1200)
         return
       }
       const first = this.s.room === 'living' && !this.s.flags.first
       if (first) this.s.flags.first = true
       this.s.flags.alert = false
+      this.search = null
+      this.patrolTime = 22 + Math.random() * 18
+      this.patrol = new Patrol()
+      this.patrol.last = this.s.room
+      this.patrol.time = 6 + Math.random() * 4
       this.hiding = false
       this.risk = 0
       this.sound.quiet()
@@ -453,7 +502,13 @@ class Game {
     if (this.mode === 'order') return this.order(id)
     if (this.mode === 'explore') {
       if (id === 'breathe') return this.breathe()
-      this.interact(this.spots.find((p) => p.id === id))
+      const pt = this.spots.find((p) => p.id === id)
+      if (!pt) return
+      if (!this.floor) return this.interact(pt)
+      if (this.s.flags.alert && pt.type !== 'hide') return this.tip('先躲進藍色的藏身處！')
+      if (distance(this.floor.player, this.floor.near(pt)) < 42) return this.interact(pt)
+      this.walkTo = { pt, route: this.floor.path(this.floor.player, pt) }
+      stage.dataset.walking = 'yes'
     }
   }
   say(lines, after, icon = '') {
@@ -461,20 +516,36 @@ class Game {
     this.line = 0
     this.after = after
     this.icon = icon
+    this.memoryStart = this.clock
     this.renderLine()
   }
   renderLine() {
     const [name, text] = this.lines[this.line].split('｜')
     this.full = text
+    this.actor = name
+    const spoken = speech[text]
+    if (name === '心理師' || text.includes('空椅子當作爸爸')) this.therapyRoom = true
+    if (text.includes('兩下，停一停，再一下') || text.includes('牆後有人在敲')) this.sound.knock()
+    this.sound.speak(spoken?.[0])
+    if (spoken) this.chars = text.length
+    if (text.includes('撞擊') || text.includes('椅腳刮過')) this.sound.play('scrape', 0.43)
+    if (text.includes('巨響') || text.includes('倒下') || text.includes('摔了椅子'))
+      this.sound.play('drop', 0.47)
+    if (text.includes('燈光閃') || text.includes('一盞接一盞')) this.sound.play('flicker', 0.48)
+    if (text.includes('門已經合上') || text.includes('鐵門闔上')) this.sound.play('slam', 0.54)
+    if (text.includes('掌心輕輕敲')) this.sound.knock()
+    if (text.includes('敲錯了')) this.sound.knock(true)
+    if (text.includes('誰在外面')) this.shock = 0.84
+    if (text.includes('空白的十秒鐘')) this.sound.play('pant', 0.18, 3600)
     this.chars = 0
-    if (name === '聲音') {
+    if (name === '聲音' && !spoken) {
       this.shock = 0.72
       this.sound.play('shadow', 0.34, 1300)
     }
     this.show(
       'talk',
-      `<div class="cinema"></div>${this.icon ? pic(this.icon, 'insert ' + this.icon) : ''}
-    <section class="dialog"><div class="speaker">${name === '主角' ? '我' : name}</div><div id="line"></div>
+      `<div class="cinema"></div>${this.icon && this.icon !== 'parents' ? pic(this.icon, 'insert ' + this.icon) : ''}
+    <section class="dialog"><div class="speaker">${name === '主角' ? '我' : name}${spoken ? '　◖))' : ''}</div><div id="line">${spoken ? text : ''}</div>
     <div class="turn">${num(this.line + 1)}　/　${num(this.lines.length)}　　 ${kbd('E')}　繼續　▾</div></section>
     <aside>${button('pause', 'Ⅱ　暫停')}</aside>`,
     )
@@ -502,17 +573,30 @@ class Game {
   enter(id, chapter = 0) {
     const s = this.s
     this.clearKeys()
+    this.therapyRoom = false
     this.sound.quiet()
     this.hiding = false
     this.risk = 0
     this.shock = 0
     this.cool = 0
+    this.echo = 0
+    this.search = null
+    const previous = this.floor?.id
+    this.floor =
+      rooms[id] && id !== 'outside'
+        ? new Floor(
+            id,
+            rooms[id].spots.find((p) => p.id === previous && p.type === 'door'),
+          )
+        : null
+    this.nudge = null
+    this.flicker = 5
     this.background = id
     s.room = id
     if (chapter) {
       s.chapter = chapter
       s.mistakes = 0
-      if (chapter === 2) s.fear = 16
+      if (chapter === 2) Object.assign(s, { fear: 16, anxiety: 10, sadness: 8 })
       const states = read('chapters', {})
       states[chapter] = s
       save('chapters', states)
@@ -550,7 +634,7 @@ class Game {
       return has('fish') ? '在我的臥室翻開月曆' : '穿過走廊，尋找臥室的布魚'
     }
     if (s.chapter === 2) {
-      if (s.fear >= 74) return '恐懼過高，按 Q 深呼吸'
+      if (Math.max(s.fear, s.anxiety, s.sadness) >= 74) return '呼吸變得急促，按 Q 調息'
       if (has('help')) return '可繼續調查，或走到走廊盡頭'
       return has('present') ? '用生日打開主臥室的抽屜' : '在我的臥室尋找生日禮物'
     }
@@ -567,23 +651,23 @@ class Game {
             : '到站牌旁等天亮'
   }
   explore() {
+    this.therapyRoom = false
     const s = this.s,
       room = rooms[s.room]
     this.background = s.room
     this.risk = 0
     this.shock = 0
     this.sound.quiet()
-    if (s.chapter === 2 && s.fear >= 100) {
+    if (s.chapter === 2 && Math.max(s.fear, s.anxiety, s.sadness) >= 100) {
       this.checkpoint()
       return this.fail('記憶湧了上來', '深呼吸一下。已收下的物件都還在。')
     }
     this.checkpoint()
     this.spots = room.spots
     const second = s.chapter === 2
-    if (s.flags.alert) {
-      this.limit = 15 + Math.min(12, s.mistakes * 4)
-      this.danger = this.limit
-      this.sound.loop('enemy', 'heavy', 0.4)
+    if (s.flags.alert && !this.search) {
+      this.search = new Search(this.floor, s.mistakes, !s.flags.first)
+      this.sound.play(s.flags.first ? 'step' : 'roar', 0.48, 1700)
     }
     if (second) this.sound.loop('clock', 'clock', 0.18)
     const points = this.spots
@@ -603,8 +687,20 @@ class Game {
         tools() +
         points +
         `<div class="evidence">證據　${num(score(s))}</div>
-       ${second ? `<div class="fear">恐懼　${s.fear} <meter value="${s.fear}" max="100"></meter>${button('breathe', 'Q　深呼吸', 'skipnav')}</div>` : ''}
-       <div id="alert"></div><footer><strong>◇　${this.goal()}</strong><span>${kbd('方向鍵')} 選取　${kbd('E')} 調查　${kbd('Esc')} 暫停</span></footer>`,
+       ${
+         second
+           ? `<div class="fear">${[
+               ['恐懼', s.fear],
+               ['焦慮', s.anxiety],
+               ['抑鬱', s.sadness],
+             ]
+               .map(
+                 ([label, val]) => label + '　' + val + '<meter value="' + val + '" max="100"></meter>',
+               )
+               .join('')}${button('breathe', 'Q　深呼吸', 'skipnav')}</div>`
+           : ''
+       }
+       <div id="alert"></div><footer><strong>◇　${this.goal()}</strong><span>${this.floor ? 'WASD 移動　Tab 選取' : '方向鍵 選取'}　 E 調查　 Esc 暫停</span></footer>`,
     )
     const i = this.spots.findIndex((p) =>
       s.flags.alert
@@ -621,7 +717,9 @@ class Game {
     this.cursor = { x: p.x, y: p.y }
     if (type === 'hide') {
       this.hiding = true
-      this.hideTime = 0
+      this.search ??= new Search(this.floor, s.mistakes)
+      this.search.hide()
+      this.sound.loop('pant', 'pant', 0.38)
       this.sound.play('closet')
       this.sound.loop('enemy', 'heavy', 0.7)
       this.show(
@@ -683,7 +781,11 @@ class Game {
     this.say(
       dialogues[id],
       () => {
-        if (!s.flags[id] && s.chapter === 2) s.fear = Math.min(99, s.fear + 8)
+        if (!s.flags[id] && s.chapter === 2) {
+          s.fear = Math.min(99, s.fear + 8)
+          if (id === 'mirror') s.sadness = Math.min(100, s.sadness + 16)
+          else s.anxiety = Math.min(100, s.anxiety + 12)
+        }
         s.flags[id] = true
         this.explore()
       },
@@ -696,13 +798,34 @@ class Game {
     if (s.bag.includes(id)) return this.open('item-' + id, 'bag')
     this.sound.play(it.sound, 0.55, 4100)
     if (id === 'mobile' || id === 'record') this.shock = 1.3
+    const join = (id === 'help' && s.bag.includes('file')) || (id === 'file' && s.bag.includes('help'))
     this.say(
-      it.lines,
+      [
+        ...it.lines,
+        ...(join
+          ? [
+              '旁白｜把兩片紙湊在一起，斷開的藍色印章成了一個圓。',
+              '我｜姓名、日期、案號。這次我會把它收好。',
+            ]
+          : []),
+      ],
       () => {
         s.bag.push(id)
         if (id === 'glass' || id === 'fish' || id === 'menuNote') s.flags.alert = true
         if (id === 'record') s.flags.audio = true
-        if (id === 'help') s.flags.drawer = true
+        if (id === 'help') {
+          s.flags.drawer = true
+          s.bag.push('stub')
+        }
+        if (join) {
+          s.bag = s.bag.filter((k) => k !== 'stub')
+          s.flags.joined = true
+        }
+        if (id === 'glass') s.flags.crunch = true
+        if (s.chapter === 2) {
+          s.anxiety = Math.min(100, s.anxiety + (id === 'mobile' || id === 'record' ? 22 : 9))
+          s.sadness = Math.min(100, s.sadness + (['present', 'apology', 'file'].includes(id) ? 18 : 7))
+        }
         s.fear = Math.min(100, s.fear + it.fear)
         this.sound.play('pick')
         this.tip('已收下　' + it.name + (it.evidence ? '　·　證據 +' + it.evidence : ''), 2200)
@@ -746,7 +869,13 @@ class Game {
       }
       return this.choose(
         '扭開走廊盡頭的鎖？',
-        '離開時會記住現在的恐懼值 ' + s.fear + '。尚未帶走的線索會留在這裡。',
+        '恐懼 ' +
+          s.fear +
+          '　焦慮 ' +
+          s.anxiety +
+          '　抑鬱 ' +
+          s.sadness +
+          '。此刻的狀態與手中線索會影響結局。',
         [
           [
             'leave',
@@ -762,11 +891,10 @@ class Game {
       )
     }
     if (id === 'maze') {
-      if (!f.window || !f.listen || !f.plan)
-        return this.tip('先查看氣窗、回應敲門聲，讀完牆上的平面圖。')
+      if (!f.listen) return this.tip('門後傳來熟悉的敲門聲。先回應她。')
       return this.choose('門只能從裡面打開一次。', '媽媽握住我的手。', [
         ['mother', '扶媽媽一起走', '腳步慢一些。她會陪我走到門外。', () => this.company('mother')],
-        ['alone', '先出去找人接應', '獨自移動較快。約好在樓下會合。', () => this.company('alone')],
+        ['alone', '先出去找人接應', '跑得快一些。媽媽會留在這裡等接應。', () => this.company('alone')],
       ])
     }
     go()
@@ -786,6 +914,9 @@ class Game {
           ],
       () => {
         this.s.decisions.company = v
+        this.s.decisions.guilt = v === 'alone'
+        this.sound.play('roar', 0.57)
+        if (v === 'mother') this.sound.play('vrun', 0.72, 3600)
         this.enter('maze')
       },
     )
@@ -812,6 +943,7 @@ class Game {
       this.sound.play('bang', 0.28)
       this.tip('鎖沒開。先月份、再日期，各兩位。')
       this.s.fear = Math.min(99, this.s.fear + 4)
+      this.s.anxiety = Math.min(99, this.s.anxiety + 8)
     }
     this.lock()
   }
@@ -823,7 +955,16 @@ class Game {
     }
     if (tracks[id] && !this.sequence.includes(id)) {
       this.sequence.push(id)
-      this.sound.play(id === 'b' ? 'bang' : id === 'a' ? 'glass' : 'step', 0.4, 900)
+      if (id === 'b') this.sound.play('fall', 0.3)
+      this.sound.speak({ a: 'vrain', b: 'vdemand', c: 'vair' }[id])
+      this.tip(
+        {
+          a: '「外面下雨了。媽媽，可以吃飯了嗎？」',
+          b: '「你又想怎樣？」',
+          c: '「阿澄，過來。看著我，先吸氣。」',
+        }[id],
+        3200,
+      )
     }
     if (this.sequence.length === 3) {
       if (this.sequence.join('') === 'abc') return this.collect('record')
@@ -842,27 +983,36 @@ class Game {
     if (this.cool > 0) return this.tip('慢慢來，再等 ' + Math.ceil(this.cool) + ' 秒。', 900)
     const relief = Math.min(28, this.s.fear)
     this.cool = 4
+    this.sound.play('pant', 0.26, 3600)
+    this.s.anxiety = Math.max(0, this.s.anxiety - 26)
+    this.s.sadness = Math.max(0, this.s.sadness - 19)
     this.s.fear -= relief
     this.sound.beat(0.2)
     this.explore()
-    this.tip('吸氣……　慢慢吐氣。　恐懼 −' + relief, 2600)
+    this.tip('吸氣……　慢慢吐氣。　恐懼 −' + relief + '　焦慮與抑鬱減輕', 2600)
   }
   startMaze() {
     this.background = 'maze'
+    this.floor = null
     this.clearKeys()
     this.maze = new Chase(together(this.s), this.s.mistakes)
     this.shock = 0
     this.risk = 0
     this.pulse = 0
     this.sound.music('chase')
+    this.returnMaze()
+  }
+  returnMaze() {
+    const card = (id, name) =>
+      `<span class="cast ${id}"><img src="${this.painter.cast[id]}">${name}</span>`
     this.show(
       'maze',
       titleBlock(this.s, '後門前的長夜') +
         tools() +
-        `<section class="maphud"><small>逃生路線</small>
-   <div id="route"></div><hr><p class="ice">藏　衣櫃　E</p><p>隙　窄縫</p><p>椅　推倒　E</p><hr>
+        `<section class="maphud"><div class="roles">${card('cheng', '我')}${together(this.s) ? card('mother', '媽媽') : ''}${card('father', '爸爸')}</div><hr><small>逃生路線</small>
+   <div id="route"></div><hr><p class="ice">藏　衣櫃　E</p><p>隙　窄縫</p><p>椅　推倒　E</p><p class="ice">暗處　慢行隱蔽</p><hr>
    <p>Shift　奔跑</p><meter id="stamina" max="100" value="100"></meter>
-   <p id="flash"></p><hr><p id="risk"></p><small>${together(this.s) ? '扶著媽媽' : '獨自前進'}</small></section>
+   <p id="flash"></p><hr><p id="risk"></p><small>${together(this.s) ? '媽媽跟著我逃' : '獨自前進'}</small></section>
    <footer><strong id="cue">從左下角出發　·　移動後開始</strong><span>WASD 或方向鍵 移動　　Esc 暫停</span></footer>`,
     )
     this.mazeHud()
@@ -872,7 +1022,7 @@ class Game {
     const route = $('#route')
     const idx = m.key ? 2 : m.power ? 1 : 0
     if (route.dataset.step !== String(idx)) {
-      route.innerHTML = ['左上　開總閘', '右上　取鑰匙', '右下　到後門']
+      route.innerHTML = ['左上　開總閘', '右上　取鑰匙', '後門或上方氣窗']
         .map(
           (v, i) =>
             '<p class="' + (i === idx ? 'active' : '') + '">' + (i < idx ? '✓' : '◇') + ' ' + v + '</p>',
@@ -887,10 +1037,14 @@ class Game {
       : m.hidden
         ? '已藏好'
         : m.hunt
-          ? '追逐中'
+          ? m.rage
+            ? '爸爸暴走中'
+            : '爸爸追來了'
           : m.distance < 5
             ? '腳步接近'
-            : '巡邏中'
+            : m.dark
+              ? '藏在陰影裡'
+              : '爸爸巡邏中'
     $('#risk').textContent = state
     $('#risk').className = this.risk > 0.42 ? 'red' : ''
     const p = m.you.t
@@ -904,10 +1058,11 @@ class Game {
             ? '按 E 推倒椅子'
             : gaps.includes(p)
               ? '他鑽不過這裡'
-              : '避開紅色人影　·　F 暫時眩暈'
+              : '避開白襯衫的爸爸　·　F 閃光'
     // Tile positions also allow input-only playback tests to wait for a turn.
     stage.dataset.player = p
     stage.dataset.hunter = m.him.t
+    stage.dataset.mother = m.along ? m.mom.t : ''
     stage.dataset.state = state
   }
   fail(title, hint) {
@@ -923,15 +1078,66 @@ class Game {
     )
   }
   finish() {
+    this.therapyRoom = false
     const id = ending(this.s)
     this.background = id
     this.sound.music(['rebirth', 'shadow'].includes(id) ? 'gentle' : id === 'pursuit' ? 'fear' : 'calm')
-    if (id === 'pursuit') this.sound.knock()
-    this.say(endings[id].lines, () => {
+    const d = this.s.decisions
+    const done = () => {
       const list = read('ends', [])
       if (!list.includes(id)) save('ends', [...list, id])
       this.endScreen(id)
-    })
+    }
+    const lines = endings[id].lines
+    if (id === 'pursuit') {
+      this.sound.knock(true)
+      this.say(lines.slice(0, 4), () => {
+        this.sound.knock(true)
+        this.choose('門鎖在動。', '她握住手機，退到離門遠一點的地方。', [
+          [
+            'emergency',
+            '撥電話求援',
+            '把地址一個字一個字念清楚',
+            () => {
+              this.sound.siren()
+              this.say(lines.slice(4), done)
+            },
+          ],
+          [
+            'neighbor',
+            '打給值班室',
+            '請樓下的人聯絡警方',
+            () => {
+              this.sound.phone()
+              this.say(
+                [
+                  '我｜有人在轉我家的門把。請幫我報警。',
+                  '值班員｜我在線上。妳聽得見我嗎？',
+                  '旁白｜門鎖不再轉了。腳步聲還在外面。',
+                  '我｜聽得見。請不要掛斷。',
+                ],
+                done,
+              )
+            },
+          ],
+        ])
+      })
+      return
+    }
+    const prefix = []
+    if (d.pressure === 'mute')
+      prefix.push('旁白｜她把群組留在靜音，直到有一天，看到自己的姓氏也不再害怕。')
+    if (d.guilt)
+      prefix.push(
+        id === 'wound'
+          ? '我｜夢裡，總是我鬆開她的手。醒來，餐桌上只有一雙筷子。'
+          : '我｜很多天以後，我才敢問媽媽，能不能再牽一次她的手。',
+      )
+    if (id === 'wound' && d.care === 'therapy')
+      prefix.push('我｜診間很亮，可是每次走回那條走廊，燈還是會一盞盞暗下去。我約了下一次。')
+    if (id === 'shadow' && d.support === 'friend')
+      prefix.push('小芹｜妳約到媽媽了嗎？那我再幫妳們帶兩條毛巾。')
+    this.say([...prefix, ...lines], done)
   }
   endScreen(id, replay = false) {
     const e = endings[id]
@@ -944,6 +1150,101 @@ class Game {
    ${replay ? '' : button('chapters', '重返章節') + button('new', '重新開始')}${button('home', '回主選單')}</section>`,
     )
   }
+  walkRoom(dt) {
+    const s = this.s,
+      f = this.floor,
+      p = f.player,
+      was = { ...p }
+    const manual = (k) => this.keys.has(k) || this.nudge === k
+    const move = (d) => Number(Object.keys(directions).some((k) => directions[k] === d && manual(k)))
+    const dx = move(0) - move(2),
+      dy = move(1) - move(3)
+    this.nudge = null
+    const speed =
+      (rooms[s.room].top ? 272 : 385) *
+      (s.chapter === 2 ? 1 - (0.002 * s.fear + 0.002 * s.anxiety + 0.001 * s.sadness) : 1)
+    let arrive = false
+    if (dx || dy) f.walk(dx, dy, speed * dt)
+    else if (this.walkTo) arrive = follow(p, this.walkTo.route, speed * dt)
+    this.moving = distance(was, p) > 0.1
+    if (this.moving) {
+      if (Math.abs(p.x - was.x) > 0.1) this.facing = Math.sign(p.x - was.x)
+      if (!this.walkTo) {
+        const distances = this.spots.map((pt) =>
+          s.flags.alert && pt.type !== 'hide' ? Infinity : distance(f.near(pt), p),
+        )
+        const nearest = distances.indexOf(Math.min(...distances))
+        if (this.index !== nearest) this.focus(nearest)
+      }
+      this.cursor = { x: p.x, y: p.y - 28 }
+    }
+    this.sound.loop('walk', this.moving ? 'walk' : null, 0.23)
+    if (s.chapter === 1 && s.room !== 'foyer') {
+      if (s.room === 'living' && !s.flags.crunch && distance(p, { x: 549, y: 424 }) < 26) {
+        s.flags.crunch = true
+        this.sound.play('glass', 0.84, 2100)
+        this.tip('喀嚓。鞋底壓碎了玻璃。', 2000)
+        if (!s.flags.alert && this.walkTo?.pt.id !== 'glass') {
+          s.flags.alert = true
+          return this.explore()
+        }
+        if (this.search) this.search.away = Math.min(4.5, this.search.away)
+      }
+      if (!s.flags.alert) {
+        const action = this.patrol.advance(dt, s.room)
+        this.patrolTime = Math.max(0, (this.patrolTime ?? 22) - dt)
+        this.echo = Math.max(0, (this.echo || 0) - dt)
+        if (action) {
+          this.echo = 2.4
+          this.sound.play('door', 0.17, 1300)
+        }
+        if (!this.patrolTime && this.patrol.room === s.room) {
+          s.flags.alert = true
+          return this.explore()
+        }
+        if (this.echo > 0) {
+          const sign = this.patrol.side(s.room, p.x)
+          this.sound.pursuit(0.8 * sign, this.echo * 0.115)
+          $('#alert').textContent = (sign < 0 ? '左側' : '右側') + '的門響了一下'
+        } else {
+          this.sound.loop('enemy', null)
+          $('#alert').textContent = ''
+        }
+      }
+      if (this.search) {
+        const h = this.search
+        const caught = h.step(dt)
+        this.risk = h.risk
+        this.sound.pursuit(h.pan, 0.13 + 0.75 * this.risk)
+        const side = h.pan < 0 ? '左' : '右'
+        $('#alert').textContent =
+          h.away > 0
+            ? '爸爸的腳步從' + side + '側靠近'
+            : this.risk > 0.85
+              ? '爸爸就在身後！'
+              : '爸爸正在搜查' + side + '側'
+        if (caught) return this.fail('爸爸找到我了', '點藍色標記，或走到附近按 E。等腳步聲走遠再離開。')
+      }
+    } else if (s.chapter === 2) {
+      this.risk = s.fear * 0.006 + s.anxiety * 0.002
+      this.flicker -= dt
+      if (this.flicker <= 0) {
+        this.sound.play('flicker', 0.25)
+        this.dip = 0.65
+        this.flicker = 7 + Math.random() * 5 - s.anxiety * 0.035
+      }
+      const b = $('[data-id="breathe"]')
+      b.textContent = this.cool > 0 ? '調息　' + Math.ceil(this.cool) + ' 秒' : 'Q　深呼吸'
+    }
+    if (arrive) {
+      const pt = this.walkTo.pt
+      this.walkTo = null
+      this.moving = false
+      stage.dataset.walking = 'no'
+      this.sound.loop('walk', null)
+      this.interact(pt)
+    }
+  }
   update(dt) {
     if (this.panel) return
     this.clock += dt
@@ -954,26 +1255,21 @@ class Game {
       this.chars += dt * 23
       $('#line').textContent = this.full.slice(0, this.chars)
     }
-    if (this.mode === 'explore') {
-      if (this.s.flags.alert) {
-        this.danger -= dt
-        this.risk = 1 - this.danger / this.limit
-        this.sound.loop('enemy', 'heavy', 0.24 + this.risk * 0.68)
-        $('#alert').textContent =
-          (this.risk > 0.65 ? '他就在身後' : '腳步從右側逼近') + '　' + Math.ceil(this.danger) + ' 秒'
-        if (this.danger <= 0)
-          return this.fail('門被推開了', '選中藍色藏身點後按 E。這次會有多一點時間。')
-      } else if (this.s.chapter === 2) {
-        this.risk = this.s.fear * 0.007
-        const b = $('[data-id="breathe"]')
-        b.textContent = this.cool > 0 ? '調息　' + Math.ceil(this.cool) + ' 秒' : 'Q　深呼吸'
+    this.dip = Math.max(0, (this.dip || 0) - dt)
+    if (this.mode === 'explore' && this.floor) this.walkRoom(dt)
+    if (this.mode === 'hide' && !this.search.passed) {
+      const h = this.search
+      h.past(dt)
+      this.risk = h.risk
+      this.sound.pursuit(h.pan, 0.12 + h.risk * 0.77)
+      if (h.progress > 0.45 && !h.paused) {
+        h.paused = true
+        this.sound.play('scrape', 0.33)
       }
-    }
-    if (this.mode === 'hide') {
-      this.hideTime += dt
-      this.risk = Math.max(0, 1 - Math.abs(2.3 - this.hideTime) / 2.5)
-      if (this.hideTime > 4.6) {
+      if (h.passed) {
+        this.risk = 0
         this.sound.quiet()
+        this.sound.play('slam', 0.45)
         $('[data-id="out"]').textContent = '腳步走遠了　·　E 離開'
       }
     }
@@ -983,7 +1279,13 @@ class Game {
       if (!m.you.cool || m.you.cool === m.you.period) this.tap = -1
       const r = (this.risk = m.hidden || m.freeze ? 0 : Math.max(0, 1 - m.distance / 10))
       this.sound.loop('walk', m.foot ? 'walk' : null, 0.36)
-      this.sound.loop('enemy', m.running && !m.freeze ? 'heavy' : null, 0.09 + 0.73 * r)
+      if (m.running && !m.freeze)
+        this.sound.pursuit(
+          Math.max(-1, Math.min(1, (position(m.him)[0] - position(m.you)[0]) / 7)),
+          0.09 + 0.73 * r,
+        )
+      else this.sound.loop('enemy', null)
+      this.sound.loop('pant', m.sprint && m.foot ? 'pant' : null, 0.3)
       this.sound.loop('danger', r > 0.48 ? 'danger' : null, 0.29)
       for (const [msg, sound] of m.events.splice(0)) {
         this.tip(msg, 1750)
@@ -999,17 +1301,23 @@ class Game {
           this.checkpoint()
           return this.fail('腳步追上了我', '保留先前的選擇。用 F 爭取時間，在藍色衣櫃按 E 躲藏。')
         }
+        this.s.decisions.exit = m.egress
         this.sound.play('unlock', 0.52, 3100)
         return this.say(
           [
-            '旁白｜黃銅鑰匙在鎖孔裡卡了一下。她往上提起門把，冷風從門縫擠了進來。',
+            m.egress === 'window'
+              ? '旁白｜氣窗的鎖彈開了。她把鑰匙繫回手腕，踩住消防梯的第一階。'
+              : '旁白｜黃銅鑰匙在鎖孔裡卡了一下。她往上提起門把，冷風從門縫擠了進來。',
             together(this.s) ? '媽媽｜別鬆手。就剩這一階了。' : '我｜到了樓下就去找人。我答應過她。',
-            '旁白｜鐵門闔上。第一次，那個人被留在了門裡。',
+            m.egress === 'window'
+              ? '旁白｜窗扇撞回牆上。爸爸在樓上喊她，這次她沒有回頭。'
+              : '旁白｜鐵門闔上。第一次，那個人被留在了門裡。',
           ],
           () => this.enter('outside', 4),
         )
       }
     }
+    this.sound.weather(this.background, this.hiding)
     if (this.risk > 0.13 && this.pulse <= 0) {
       this.sound.beat(
         0.16 + this.risk * 0.5,
