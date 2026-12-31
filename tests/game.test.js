@@ -31,7 +31,13 @@ test('all room doors, item art, scene art and sound files exist', () => {
 test('four endings, boundary conditions and precedence', () => {
   const s = newStory()
   s.bag = ['diary', 'photo', 'fish', 'help']
-  s.decisions = { report: 'police', care: 'therapy', company: 'mother', letter: 'keep' }
+  s.decisions = {
+    report: 'police',
+    care: 'therapy',
+    company: 'mother',
+    support: 'mother',
+    letter: 'keep',
+  }
   assert.equal(ending(s), 'pursuit')
   s.bag.push('record', 'mobile')
   assert.equal(score(s), 5)

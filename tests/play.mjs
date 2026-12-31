@@ -6,7 +6,7 @@ import { strict as assert } from 'node:assert'
 import * as M from '../src/maze.js'
 const dest = resolve(process.env.SHOTS || 'output')
 mkdirSync(dest, { recursive: true })
-const url = process.env.GAME_URL || 'http://127.0.0.1:5184/'
+const url = process.env.GAME_URL || 'http://127.0.0.1:5185/'
 const cdp = process.env.CDP
 const browser = cdp ? await chromium.connectOverCDP(cdp) : await chromium.launch({ channel: 'chrome' })
 const errors = [],
@@ -78,6 +78,11 @@ async function play(route) {
   try {
     await p.waitForTimeout(700)
     await mark('00-menu')
+    await click('archive')
+    await click('clues')
+    assert.equal(await p.locator('.route-list>div').count(), 5)
+    await key('Escape')
+    await key('Escape')
     await click('help')
     await key('Escape')
     if (!cdp) {
@@ -165,6 +170,14 @@ async function play(route) {
       )
       await key('q')
     }
+    if (route === 'shadow') {
+      await key('b')
+      await mark('02-bag')
+      await click('clues')
+      await mark('02-clues')
+      await key('Escape')
+      await key('Escape')
+    }
     await doIt('escape', 'leave')
     await chapter(3)
     if (route === 'wound') await doIt('listen', 'fast')
@@ -241,14 +254,47 @@ async function play(route) {
       'report',
       route === 'wound' ? 'muteFamily' : 'reply',
       route === 'wound' ? 'private' : 'police',
-      'care',
-      route === 'wound' ? 'later' : 'therapy',
-      ...(route === 'wound' ? [] : [both ? 'withMom' : 'withFriend']),
-      'letter',
-      route === 'shadow' ? 'release' : route === 'pursuit' ? 'face' : 'keep',
-      'end',
-      ...(route === 'pursuit' ? ['emergency'] : []),
     )
+    await click('care')
+    assert.equal((await state()).age, 'adult')
+    await key('e')
+    await key('e')
+    if (route === 'shadow') await mark('04-adult')
+    await talk()
+    await click(route === 'wound' ? 'later' : 'therapy')
+    if (route === 'shadow') await mark('04-counseling')
+    await talk()
+    if (route !== 'wound') {
+      if (route === 'shadow') await mark('04-practice')
+      await doIt(
+        route === 'shadow' ? 'signal' : route === 'rebirth' ? 'ground' : 'pauseSession',
+        both ? 'withMom' : 'withFriend',
+      )
+    }
+    if (route === 'shadow') {
+      await mark('04-years')
+      await key('b')
+      await click('clues')
+      assert.equal(await p.locator('.route-list>.ready').count(), 4)
+      await mark('04-clues')
+      await key('Escape')
+      await key('Escape')
+      await key('Escape')
+      await click('load')
+      assert.equal((await state()).age, 'adult')
+    }
+    await doIt('letter')
+    if (route === 'shadow') await mark('04-letter')
+    await doIt(route === 'shadow' ? 'release' : route === 'pursuit' ? 'face' : 'keep')
+    if (route === 'shadow') {
+      await key('b')
+      await click('clues')
+      assert.equal(await p.locator('.route-list>.ready').count(), 5)
+      await mark('04-complete')
+      await key('Escape')
+      await key('Escape')
+    }
+    await doIt('end', ...(route === 'pursuit' ? ['emergency'] : []))
     assert.equal(await mode(), 'ending')
     assert.equal((await state()).room, route)
     await mark('05-ending')

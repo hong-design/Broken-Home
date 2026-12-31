@@ -18,15 +18,42 @@ export const enough = 5
 export const together = (s) => s.decisions.company === 'mother'
 export const calm = (s) => s.fear <= 45 && (s.anxiety || 0) < 60 && (s.sadness || 0) < 60
 export const companion = (s) => (s.decisions.support === 'friend' ? '小芹' : '媽媽')
+export const hasSupport = (s) =>
+  s.decisions.support === 'friend' || (together(s) && s.decisions.support === 'mother')
+export const settled = (s) => calm(s) || ['ground', 'signal'].includes(s.decisions.practice)
+export const underThreat = (s) => s.decisions.report === 'police' && score(s) < enough
 export const canHeal = (s) =>
+  !!s.decisions.report &&
   s.decisions.care === 'therapy' &&
-  calm(s) &&
+  settled(s) &&
   s.bag.includes('record') &&
-  ((together(s) && !['none', 'friend'].includes(s.decisions.support)) ||
-    s.decisions.support === 'friend')
+  hasSupport(s) &&
+  !underThreat(s)
+export function shadowClues(s) {
+  const d = s.decisions
+  return [
+    [s.bag.includes('record'), '記憶', '在臥室找碎手機，到洗手間依時間接回三段錄音。'],
+    [
+      s.chapter >= 3 && settled(s),
+      '安定',
+      '離開第二章時讓恐懼 ≤ 45，焦慮、抑鬱皆 < 60。也可在諮商時辨認當下或敲暗號。',
+    ],
+    [!!d.report && !underThreat(s), '安全', '報案時備妥至少 5 點證據，或選擇暫不報案。'],
+    [
+      d.care === 'therapy' && hasSupport(s),
+      '陪伴',
+      '接受諮商，請小芹陪同。若與媽媽一起逃出，也能請媽媽陪同。',
+    ],
+    [
+      ['face', 'release'].includes(d.letter),
+      '回信',
+      '聽完錄音後，選擇放過自己，或在諮商中對空椅子說話。',
+    ],
+  ]
+}
 export function ending(s) {
   const d = s.decisions
-  if (d.report === 'police' && score(s) < enough) return 'pursuit'
+  if (underThreat(s)) return 'pursuit'
   if (canHeal(s) && ['release', 'face'].includes(d.letter)) return 'shadow'
   if (
     d.report === 'police' &&
@@ -54,7 +81,7 @@ export const items = {
   ]),
   diary: item('日記', 'book', 2, '11 月 6 日。他摔了椅子。媽媽在下一行抄了值班室的分機。', 'page', [
     ...old.ch1Diary,
-    '我｜第一篇是九歲那年的秋天。照片裡那趟旅行之後，爸爸開始翻媽媽的手機。',
+    '我｜第一篇是九歲那年的秋天。從山上回來以後，爸爸開始翻媽媽的手機。',
     '日記・十月四日｜媽媽想把手機拿回來。爸爸第一次推了她。我躲在桌子下面，數著掉下來的飯粒。',
     '爸爸・那一晚｜吃飯的時候，不准看別的地方。',
     '我｜我一直怪自己沒把飯吃乾淨。可是媽媽摔倒之前，我還沒拿起筷子。',
@@ -72,9 +99,9 @@ export const items = {
     'paper',
     [
       ...old.ch1Photo,
-      '我｜那時候爸爸開車，媽媽在前座唱歌。隧道很長，收音機沒了聲音。',
+      '我｜九歲生日，我們開車上山。媽媽在前座唱歌。隧道很長，收音機沒了聲音。',
       '媽媽・回憶｜怕黑就敲我的椅背。兩下，停一停，再一下。我會敲回去。',
-      '我｜相紙被反覆折過。沿著摺痕合上，車裡只剩下我和媽媽。',
+      '我｜相紙被反覆折過。沿著摺痕合上，山路旁只剩下我和媽媽。',
     ],
   ),
   wall: item('牆面砸痕紀錄', 'dent', 1, '量身高的刻痕被新的凹洞截斷，拍下日期與位置。', 'pick', [
@@ -95,7 +122,7 @@ export const items = {
       '便條｜九日，窗扣。十六日，盤子兩個。二十一日，電話線。',
       '我｜我想起她一個人在這裡，握著鉛筆，一件一件數。',
       '便條｜後門。先開總閘，再找那把黃銅鑰匙。',
-      '媽媽・記憶｜阿澄，過來。看著我，先吸氣。',
+      '媽媽・記憶｜小安，過來。看著我，先吸氣。',
       '我｜她早就在想，怎麼帶我離開。',
     ],
   ),
@@ -115,10 +142,10 @@ export const items = {
     [
       ...old.ch2MemoryFragment,
       '我｜紙盒裡是一隻會轉圈的船。上發條以後，連海浪都動了起來。',
-      '媽媽・記憶｜六月十八日。生日快樂，阿澄。',
+      '媽媽・記憶｜六月十八日。生日快樂，小安。',
       '我・記憶｜媽媽，妳的抽屜又鎖住了。',
       '媽媽・記憶｜用妳生日試試。先轉月份，再轉日期。各兩個數字。',
-      '旁白｜歌還沒唱完，客廳傳來一聲巨響。船倒在海浪上。',
+      '旁白｜盒蓋內側刻著「06．18」。歌還沒唱完，客廳傳來一聲巨響。船倒在海浪上。',
     ],
     13,
   ),
@@ -131,10 +158,10 @@ export const items = {
     [
       ...old.ch2BrokenPhone,
       '未寄出的訊息｜小芹，今天可以在妳家睡嗎？如果我沒回，能不能來樓下等我們？',
-      '我｜打到這裡，他把手機從我手裡拿走了。',
-      '旁白｜螢幕忽然亮起。三段語音，時間順序全亂了。',
+      '我｜這是上星期的訊息。十歲的房間裡，怎麼會有這支手機？',
+      '旁白｜螢幕忽然亮起。媽媽備份的三段錄音，日期都是六年前的六月十八日。',
       '我・錄音｜外面下雨了。媽媽，可以吃飯了嗎？',
-      '我｜洗手間有個播音座。還能用嗎？',
+      '我｜洗手間的播音座還能用嗎？那時媽媽常把手機藏在毛巾後面。',
     ],
     16,
   ),
@@ -174,10 +201,11 @@ export const items = {
     'shadow',
     [
       '我・錄音｜外面下雨了。媽媽，可以吃飯了嗎？',
-      ...old.ch2Recording,
-      '媽媽・錄音｜阿澄，過來。看著我，先吸氣。',
+      ...old.ch2Recording.slice(0, 4),
+      '旁白｜椅腳刮過地板。水聲蓋住半句話，她把音量轉大。',
+      '媽媽・錄音｜小安，過來。看著我，先吸氣。',
       '我・錄音｜不是我的錯。',
-      '我｜剛才漏聽了最後那句。原來我那麼小的時候，就已經知道了。',
+      '我｜剛才漏聽了最後那句。十歲的我說得這麼輕，還是被錄下來了。',
     ],
     18,
   ),
@@ -214,7 +242,7 @@ export const rooms = {
     image: 'foyer',
     intro: [
       ...old.ch1DoorIntro,
-      '我｜我叫阿澄。今晚，媽媽沒有像往常一樣到巷口等我。',
+      '我｜我叫小安，十六歲。今天晚自習結束，媽媽沒來巷口接我。',
       '我｜她最後一則訊息只有一個字。',
       '媽媽・簡訊｜走。',
     ],
@@ -260,7 +288,7 @@ export const rooms = {
     image: 'kitchen',
     top: true,
     intro: [
-      '旁白｜瓦斯爐是冷的。碗裡的飯還冒著白氣。',
+      '旁白｜電鍋的保溫燈還亮著。她掀開蓋子，白氣蒙住了臉。',
       '我｜她把我那份用另一隻碗蓋起來。就算今天，也還是這樣。',
     ],
     spots: [
@@ -276,7 +304,7 @@ export const rooms = {
     top: true,
     intro: [
       '旁白｜夜風掀起作業本的一角。她上前壓住，那一頁還停在很久以前。',
-      '我｜作文題目是「我的家」。一整頁，只寫了日期。',
+      '我｜作文題目是「我的家」。遠遠看去，只有日期沒被擦掉。',
     ],
     spots: [
       obj('fish', 448, 323),
@@ -293,7 +321,8 @@ export const rooms = {
     top: true,
     intro: [
       ...old.ch2MemoryRoomIntro,
-      '旁白｜時鐘往回走。床邊那盞早就壞掉的燈，一閃一閃。',
+      '旁白｜月曆停在她十歲生日那天。床頭那盞早就壞掉的燈，一閃一閃。',
+      '我｜從那個秋天到今天，六年多了。可是一聽見椅子響，我的膝蓋還是會自己縮起來。',
       '我｜腳踩著地。慢慢吐氣。我可以回到現在。',
     ],
     spots: [
@@ -348,9 +377,10 @@ export const rooms = {
     name: '側廊',
     image: 'escape',
     intro: [
-      '旁白｜銀色的鑰匙轉了半圈。門後又是今晚。',
+      '旁白｜銀色的鑰匙轉了半圈。牆上的鐘指著凌晨零點十三分。',
+      '我｜我已經十六歲了。布魚、卡片，還有我在家裡找到的那些東西，都在書包裡。',
       '爸爸｜誰讓妳開那扇門的？',
-      '旁白｜那隻布魚從袖子裡掉出來。阿澄彎腰去撿，忽然聽見牆後有人在敲。',
+      '旁白｜布魚從沒拉好的書包掉了出來。小安彎腰去撿，忽然聽見牆後有人在敲。',
       '我｜兩下，停一停，再一下。',
     ],
     spots: [
@@ -364,7 +394,7 @@ export const rooms = {
     name: '街角候車亭',
     image: 'city',
     intro: [
-      '旁白｜門外的雨小了。第一班公車還要四十七分鐘才來。',
+      '旁白｜小安把家裡的情況告訴值班員，沿著騎樓跑到老車站。第一班車要到清晨才來。',
       '我｜我一直以為跑到這裡，故事就會結束。',
       '旁白｜她在長椅坐下。褲腳沾著泥，手裡還緊緊攥著那把鑰匙。',
       '我｜得先讓人知道我在哪裡。',
@@ -372,10 +402,10 @@ export const rooms = {
     spots: [
       spot('call', '聯絡小芹', 369, 383),
       spot('report', '求助與報案', 614, 542),
-      spot('care', '諮商中心來信', 880, 524),
+      spot('care', '八年後的來信', 880, 524),
       spot('letter', '寫給那年的我', 1067, 328),
       spot('legal', '法律扶助', 526, 315),
-      go('end', '等天亮', 1283, 325),
+      go('end', '搭上第一班車', 1283, 325),
     ],
   },
 }

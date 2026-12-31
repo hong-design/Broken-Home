@@ -5,7 +5,19 @@ import { images, Painter } from './paint.js'
 import { Floor, Search, Patrol, follow, distance } from './house.js'
 import { Sound, speech } from './sound.js'
 import { Chase, position, lockers, gaps, chairs } from './maze.js'
-import { old, chapters, rooms, entry, newStory, items, score, together, ending } from './story.js'
+import {
+  old,
+  chapters,
+  rooms,
+  entry,
+  newStory,
+  items,
+  score,
+  together,
+  ending,
+  shadowClues,
+  calm,
+} from './story.js'
 import { endings, outsideAction } from './finale.js'
 
 const $ = (sel) => document.querySelector(sel)
@@ -81,8 +93,8 @@ const dialogues = {
     '媽媽・字跡｜藍色衣櫃可以躲，牆縫他過不去。真的太近，就用相機閃光燈。',
   ],
   listen: [
-    '旁白｜阿澄照著記憶敲了三下。門板輕輕往外彈。',
-    '媽媽｜阿澄？怎麼還不走？',
+    '旁白｜小安照著記憶敲了三下。門板輕輕往外彈。',
+    '媽媽｜小安？怎麼還不走？',
     '我｜我找到妳的卡片了。跟我走。',
     '媽媽｜我的腳扭到了。妳要扶著我，就會慢很多。',
     '旁白｜走廊另一頭，燈一盞接一盞熄掉。',
@@ -191,6 +203,7 @@ class Game {
   show(mode, html) {
     if (mode !== 'explore') $('#toast').classList.remove('on')
     this.mode = mode
+    stage.dataset.age = this.adult ? 'adult' : 'teen'
     this.moving = false
     this.walkTo = null
     stage.dataset.walking = 'no'
@@ -211,6 +224,7 @@ class Game {
     this.sound.music('box')
     this.background = 'title'
     this.therapyRoom = false
+    this.adult = false
     this.risk = 0
     this.hiding = false
     this.shock = 0
@@ -281,7 +295,23 @@ class Game {
               ? button('see-' + id, e.n + '　' + e.title)
               : '<p>◇　' + e.n + '　尚未解鎖</p>',
           )
-          .join('') + back
+          .join('') +
+        button('clues', '隱藏結局提示　·　含劇透') +
+        (Object.keys(read('chapters', {})).length ? button('chapters', '重返章節') : '') +
+        back
+    } else if (panel === 'clues') {
+      title = '那封沒寄出的信'
+      const inGame = this.mode !== 'menu'
+      html =
+        '<div class="route-list">' +
+        shadowClues(this.s)
+          .map(
+            ([done, name, detail]) =>
+              `<div class="${inGame && done ? 'ready' : ''}"><strong>${inGame && done ? '✓' : '◇'}　${name}</strong><span>${detail}</span></div>`,
+          )
+          .join('') +
+        '</div>' +
+        back
     } else if (panel === 'confirm') {
       title = '從頭開始？'
       html =
@@ -303,6 +333,7 @@ class Game {
         (this.s.bag.map((k) => button('item-' + k, pic(items[k].icon) + items[k].name)).join('') ||
           '<p>還沒有收進口袋的東西。</p>') +
         '</div>' +
+        button('clues', '隱藏結局進度　·　含劇透') +
         back
     } else if (panel.startsWith('item-')) {
       const it = items[panel.slice(5)]
@@ -425,7 +456,7 @@ class Game {
       return
     }
     if (
-      ['options', 'help', 'pause', 'archive', 'chapters', 'bag'].includes(id) ||
+      ['options', 'help', 'pause', 'archive', 'chapters', 'bag', 'clues'].includes(id) ||
       id.startsWith('item-')
     ) {
       if (this.mode === 'menu') this.sound.music('box')
@@ -525,27 +556,51 @@ class Game {
     this.actor = name
     const spoken = speech[text]
     if (name === '心理師' || text.includes('空椅子當作爸爸')) this.therapyRoom = true
-    if (text.includes('兩下，停一停，再一下') || text.includes('牆後有人在敲')) this.sound.knock()
+    if (
+      text.includes('兩下，停一停，再一下') ||
+      text.includes('牆後有人在敲') ||
+      text.includes('敲出那三下')
+    )
+      this.sound.knock()
     this.sound.speak(spoken?.[0])
-    if (spoken) this.chars = text.length
-    if (text.includes('撞擊') || text.includes('椅腳刮過')) this.sound.play('scrape', 0.43)
+
+    if (text.includes('撞擊') || text.includes('椅腳刮過') || text.includes('拖椅子'))
+      this.sound.play('scrape', 0.43)
     if (text.includes('巨響') || text.includes('倒下') || text.includes('摔了椅子'))
       this.sound.play('drop', 0.47)
     if (text.includes('燈光閃') || text.includes('一盞接一盞')) this.sound.play('flicker', 0.48)
     if (text.includes('門已經合上') || text.includes('鐵門闔上')) this.sound.play('slam', 0.54)
     if (text.includes('掌心輕輕敲')) this.sound.knock()
-    if (text.includes('敲錯了')) this.sound.knock(true)
+    if (text.includes('四下，連著敲')) this.sound.knock(true)
     if (text.includes('誰在外面')) this.shock = 0.84
     if (text.includes('空白的十秒鐘')) this.sound.play('pant', 0.18, 3600)
-    this.chars = 0
+    this.chars = spoken ? text.length : 0
+    const replay = this.adult && !!this.icon
+    const speaker =
+      name === '主角' || name === '我'
+        ? replay
+          ? '小安・回憶'
+          : this.adult
+            ? '小安・成年'
+            : '小安'
+        : name.startsWith('我・')
+          ? name.replace('我・', '小安・')
+          : name
     if (name === '聲音' && !spoken) {
       this.shock = 0.72
       this.sound.play('shadow', 0.34, 1300)
     }
+    const scene = replay
+      ? ''
+      : this.therapyRoom
+        ? '諮商室'
+        : this.adult && this.s.room === 'outside' && this.background === 'outside'
+          ? '老車站'
+          : ''
     this.show(
       'talk',
-      `<div class="cinema"></div>${this.icon && this.icon !== 'parents' ? pic(this.icon, 'insert ' + this.icon) : ''}
-    <section class="dialog"><div class="speaker">${name === '主角' ? '我' : name}${spoken ? '　◖))' : ''}</div><div id="line">${spoken ? text : ''}</div>
+      `<div class="cinema"></div>${scene ? `<div class="timeline">八 年 後　 /　${scene}</div>` : ''}${this.icon && this.icon !== 'parents' ? pic(this.icon, 'insert ' + this.icon) : ''}
+    <section class="dialog"><div class="speaker">${speaker}${spoken ? '　◖))' : ''}</div><div id="line">${spoken ? text : ''}</div>
     <div class="turn">${num(this.line + 1)}　/　${num(this.lines.length)}　　 ${kbd('E')}　繼續　▾</div></section>
     <aside>${button('pause', 'Ⅱ　暫停')}</aside>`,
     )
@@ -574,6 +629,7 @@ class Game {
     const s = this.s
     this.clearKeys()
     this.therapyRoom = false
+    this.adult = id === 'outside' && !!s.decisions.care
     this.sound.quiet()
     this.hiding = false
     this.risk = 0
@@ -615,7 +671,7 @@ class Game {
       if (entry[s.chapter] === id) {
         this.show(
           'chapter',
-          `<div class="chapter"><small>第　${'〇一二三四'[s.chapter]}　章</small><h2>${chapters[s.chapter]}</h2><p>${['', '23　︰　47', '六 月　十 八 日', '00　︰　13', '04　︰　32'][s.chapter]}</p>${button('read', '進入章節　→')}</div>`,
+          `<div class="chapter"><small>第　${'〇一二三四'[s.chapter]}　章</small><h2>${chapters[s.chapter]}</h2><p>${['', '23　︰　47', '六 月　十 八 日', '00　︰　13', '00　︰　28'][s.chapter]}</p>${button('read', '進入章節　→')}</div>`,
         )
         this.begin = begin
       } else begin()
@@ -645,13 +701,14 @@ class Game {
       : !d.report
         ? '與小芹談談求助與報案'
         : !d.care
-          ? '拆開諮商中心來信'
+          ? '準備好了，就翻開八年後的來信'
           : !d.letter
             ? '寫一封信給那年的自己'
-            : '到站牌旁等天亮'
+            : '到站牌搭上第一班車'
   }
   explore() {
     this.therapyRoom = false
+    this.adult = this.s.room === 'outside' && !!this.s.decisions.care
     const s = this.s,
       room = rooms[s.room]
     this.background = s.room
@@ -664,6 +721,14 @@ class Game {
     }
     this.checkpoint()
     this.spots = room.spots
+    if (s.chapter === 4) {
+      const d = s.decisions
+      this.spots = room.spots.filter((p) =>
+        !this.adult
+          ? ['call', 'report', 'legal', 'care'].includes(p.id)
+          : ['letter', 'end'].includes(p.id) || (!d.report && p.id === 'report'),
+      )
+    }
     const second = s.chapter === 2
     if (s.flags.alert && !this.search) {
       this.search = new Search(this.floor, s.mistakes, !s.flags.first)
@@ -683,7 +748,7 @@ class Game {
       .join('')
     this.show(
       'explore',
-      titleBlock(s, room.name) +
+      titleBlock(s, this.adult ? '老車站・八年後' : room.name) +
         tools() +
         points +
         `<div class="evidence">證據　${num(score(s))}</div>
@@ -875,7 +940,12 @@ class Game {
           s.anxiety +
           '　抑鬱 ' +
           s.sadness +
-          '。此刻的狀態與手中線索會影響結局。',
+          '。' +
+          (!has('record')
+            ? '還有三段聲音沒接好。把臥室的手機帶到洗手間，才聽得見最後那句話。'
+            : !calm(s)
+              ? '錄音已經接好了。可以先按 Q 調息，也能在日後的諮商中練習。'
+              : '錄音已復原。日後，也許能請信任的人陪我再聽一次。'),
         [
           [
             'leave',
@@ -908,7 +978,7 @@ class Game {
             '我｜然後等一下，再敲一下。記得的。',
           ]
         : [
-            '我｜我先去開後門，再請人到樓梯間接妳。',
+            '我｜我先去找出口，再請人到樓梯間接妳。',
             '媽媽｜告訴值班的人，我在幾樓。妳不要再折回來。',
             '旁白｜她放開母親的手。伸出去想再握一次，門已經合上了。',
           ],
@@ -924,7 +994,7 @@ class Game {
   lock() {
     this.show(
       'lock',
-      `<div class="shade"><section class="pad"><small>主臥室　/　抽屜</small><h2>她的生日</h2>
+      `<div class="shade"><section class="pad"><small>主臥室　/　抽屜</small><h2>小安的生日</h2>
      <p>月　月　 日　日　 ·　 ${this.s.bag.includes('present') ? '禮物上刻著六月十八日' : '我的臥室裡，也許還有那份禮物。'}</p>
      <div class="slots">${this.pin.padEnd(4, '─').split('').join('　')}</div><div class="digits">
      ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'del', 0, 'cancel'].map((v) => button(v, v === 'del' ? '退格' : v === 'cancel' ? '離開' : v)).join('')}</div></section></div>${tools()}`,
@@ -961,7 +1031,7 @@ class Game {
         {
           a: '「外面下雨了。媽媽，可以吃飯了嗎？」',
           b: '「你又想怎樣？」',
-          c: '「阿澄，過來。看著我，先吸氣。」',
+          c: '「小安，過來。看著我，先吸氣。」',
         }[id],
         3200,
       )
@@ -1009,7 +1079,7 @@ class Game {
       'maze',
       titleBlock(this.s, '後門前的長夜') +
         tools() +
-        `<section class="maphud"><div class="roles">${card('cheng', '我')}${together(this.s) ? card('mother', '媽媽') : ''}${card('father', '爸爸')}</div><hr><small>逃生路線</small>
+        `<section class="maphud"><div class="roles">${card('xiaoan', '小安')}${together(this.s) ? card('mother', '媽媽') : ''}${card('father', '爸爸')}</div><hr><small>逃生路線</small>
    <div id="route"></div><hr><p class="ice">藏　衣櫃　E</p><p>隙　窄縫</p><p>椅　推倒　E</p><p class="ice">暗處　慢行隱蔽</p><hr>
    <p>Shift　奔跑</p><meter id="stamina" max="100" value="100"></meter>
    <p id="flash"></p><hr><p id="risk"></p><small>${together(this.s) ? '媽媽跟著我逃' : '獨自前進'}</small></section>
@@ -1079,6 +1149,7 @@ class Game {
   }
   finish() {
     this.therapyRoom = false
+    this.adult = true
     const id = ending(this.s)
     this.background = id
     this.sound.music(['rebirth', 'shadow'].includes(id) ? 'gentle' : id === 'pursuit' ? 'fear' : 'calm')
@@ -1090,7 +1161,7 @@ class Game {
     }
     const lines = endings[id].lines
     if (id === 'pursuit') {
-      this.sound.knock(true)
+      this.sound.phone()
       this.say(lines.slice(0, 4), () => {
         this.sound.knock(true)
         this.choose('門鎖在動。', '她握住手機，退到離門遠一點的地方。', [
@@ -1124,7 +1195,7 @@ class Game {
       })
       return
     }
-    const prefix = []
+    const prefix = ['旁白｜第一班車靠站。小安把信收進外套口袋，自己挑了一個靠窗的座位。']
     if (d.pressure === 'mute')
       prefix.push('旁白｜她把群組留在靜音，直到有一天，看到自己的姓氏也不再害怕。')
     if (d.guilt)
@@ -1134,7 +1205,7 @@ class Game {
           : '我｜很多天以後，我才敢問媽媽，能不能再牽一次她的手。',
       )
     if (id === 'wound' && d.care === 'therapy')
-      prefix.push('我｜診間很亮，可是每次走回那條走廊，燈還是會一盞盞暗下去。我約了下一次。')
+      prefix.push('我｜諮商室很亮，夢裡的走廊卻還是黑的。我約了下一次。')
     if (id === 'shadow' && d.support === 'friend')
       prefix.push('小芹｜妳約到媽媽了嗎？那我再幫妳們帶兩條毛巾。')
     this.say([...prefix, ...lines], done)

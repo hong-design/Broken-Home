@@ -1,7 +1,7 @@
 import * as M from './maze.js'
 import { rooms } from './story.js'
 export const images =
-  'master living kitchen bath empty hall lamp escape foyer night child crack parents girl friend phone letter pieces glass closet book plan cheng father mother gift fish mobile tape dent help document'.split(
+  'master living kitchen bath empty hall lamp escape foyer night child crack parents girl friend phone letter pieces glass closet book plan xiaoan adult relief father mother gift fish mobile tape dent help document'.split(
     ' ',
   )
 const W = 1440,
@@ -165,6 +165,23 @@ function clinic(c) {
   for (let x of [510, 729]) box(c, x, 85, 12, 285, '#604e48')
   box(c, 275, 366, 698, 19, '#38282b')
   glow(c, 655, 242, 336, '#ffdf8799')
+  for (const [x, y] of [
+    [575, 312],
+    [586, 302],
+    [592, 325],
+    [609, 290],
+    [612, 308],
+    [626, 301],
+    [633, 319],
+  ]) {
+    line(c, 605, 343, x, y, '#485237', 2)
+    dot(c, x - 6, y, 9, '#59663e', 5)
+    dot(c, x + 6, y - 4, 8, '#78814e', 5)
+    line(c, x - 8, y, x + 7, y - 4, '#b7ad6c', 1)
+  }
+  box(c, 584, 336, 43, 30, '#804936')
+  box(c, 579, 333, 53, 7, '#ac6644')
+  box(c, 587, 340, 7, 25, '#dc966e66')
   for (let x of [455, 826]) {
     dot(c, x, 597, 130, '#160f1992', 23)
     for (let side of [-1, 1]) line(c, x + side * 63, 437, x + side * 84, 600, '#261e28', 13)
@@ -338,6 +355,18 @@ function city(c, dawn) {
   box(c, 417, 586, 653, 5, '#a67d60')
   box(c, 294, 290, 125, 196, '#383641')
   box(c, 300, 298, 112, 181, '#181923')
+  if (dawn) {
+    // The timetable now occupies the old telephone recess.
+    box(c, 305, 303, 102, 171, '#afa78e')
+    box(c, 310, 309, 92, 18, '#46645d')
+    for (let i = 0; i < 7; i++) {
+      const y = 341 + 18 * i
+      line(c, 325, y, 325, y + 13, '#72403b', 2)
+      dot(c, 325, y, 4, '#914335')
+      box(c, 337, y - 2, 23 + ((i * 21) % 37), 4, '#63625b')
+      box(c, 383, y - 2, 13, 4, '#7f7257')
+    }
+  }
   box(c, 1011, 238, 111, 182, '#bcae97')
   box(c, 1018, 248, 98, 27, '#72504e')
   for (let i = 0; i < 12; i++) box(c, 1023, 285 + i * 10, 44 + rand() * 37, 3, '#56505c')
@@ -449,7 +478,7 @@ function figure(c, art, pos, who, t, walking, flip = false, offset = 0) {
   const [name, color, height] = {
     father: ['爸爸', '#ff7060', 74],
     mother: ['媽媽', '#ffbfe5', 62],
-    cheng: ['我', '#8cf6fa', 55],
+    xiaoan: ['小安', '#8cf6fa', 55],
   }[who]
   const px = M.left + (x + 0.5) * M.cell + offset,
     py = M.top + (y + 0.5) * M.cell
@@ -469,8 +498,8 @@ function figure(c, art, pos, who, t, walking, flip = false, offset = 0) {
   c.shadowBlur = 0
   c.font = 'bold 15px "Microsoft JhengHei"'
   c.textAlign = 'center'
-  const width = who === 'cheng' ? 25 : 40
-  let u = who === 'mother' ? -16 : who === 'cheng' ? 8 : 0
+  const width = 40
+  let u = who === 'mother' ? -16 : who === 'xiaoan' ? 8 : 0
   const v = who === 'mother' ? 35 : 17 - height - 6
   box(c, u - width / 2, v - 15, width, 20, '#070a10ec')
   c.fillStyle = color
@@ -516,7 +545,7 @@ function chase(c, m, t, soft, art) {
   }
   figure(c, art, [a, b], 'father', t, !m.freeze && m.running, a > x)
   if (!m.hidden)
-    figure(c, art, [x, y], 'cheng', t, m.foot, mx > x, m.along && Math.abs(mx - x) < 0.6 ? 9 : 0)
+    figure(c, art, [x, y], 'xiaoan', t, m.foot, mx > x, m.along && Math.abs(mx - x) < 0.6 ? 9 : 0)
   else marker(c, m.you.t, '我', '#fff5d0', true)
   if (m.freeze > 3.3)
     box(c, 0, 0, W, H, 'rgba(218,229,255,' + (m.freeze - 3.3) * (soft ? 0.3 : 1.6) + ')')
@@ -528,7 +557,7 @@ export class Painter {
     scene.add.image(0, 0, 'world').setOrigin(0)
     this.art = Object.fromEntries(images.map((k) => [k, scene.textures.get(k).getSourceImage()]))
     this.cast = {}
-    for (const key of ['cheng', 'mother', 'father']) {
+    for (const key of ['xiaoan', 'mother', 'father']) {
       this.art[key] = isolate(this.art[key])
       this.cast[key] = this.art[key].toDataURL()
     }
@@ -537,7 +566,7 @@ export class Painter {
     const r = seed(95)
     this.dust = Array.from({ length: 126 }, () => [r() * W, r() * H, 0.35 + r() * 1.6])
   }
-  backdrop(id) {
+  backdrop(id, adult) {
     const c = this.bg.getContext('2d'),
       art = this.art,
       room = rooms[id]
@@ -547,7 +576,7 @@ export class Painter {
       c.filter = 'brightness(1.53) saturate(.83)'
       c.drawImage(art.foyer, -185, -193, 2980, 1277)
       c.filter = 'none'
-      portrait(c, art.cheng, 988, 778, 426, 'girl', 0.84)
+      portrait(c, art.xiaoan, 988, 778, 426, 'girl', 0.84)
       veil(c, 0, 0, 1310, 0, '#06080dfb', '#090a11e5', '#090b1380', 'transparent', '#06081450')
       veil(c, 0, 0, 0, H, '#06070fb0', 'transparent', 'transparent', '#06070f48', '#05070dfe')
       crack(c, 1357, 107, 0.94, '#d6e0f02c')
@@ -577,32 +606,40 @@ export class Painter {
     } else if (['outside', 'wound', 'pursuit', 'shadow', 'rebirth'].includes(id)) {
       if (id === 'shadow') {
         shore(c)
-        portrait(c, art.cheng, 996, 713, 369, 'girl', 0.94)
+        portrait(c, art.relief, 978, 708, 434, 'adult', 1.05)
         portrait(c, art.mother, 1140, 713, 413, 'mother', 0.91)
-      } else if (id === 'rebirth') breakfast(c)
-      else if (id === 'outside') {
-        city(c, false)
-        c.save()
-        c.translate(526, 315)
-        c.rotate(-0.07)
-        box(c, -46, -53, 92, 108, '#aca18d')
-        box(c, -23, -59, 46, 14, '#e5d7a994')
-        for (let j = 0; j < 6; j++) box(c, -33, -34 + j * 13, j % 3 ? 64 : 41, 3, '#564945')
-        c.restore()
-        c.drawImage(art.phone, 278, 311, 155, 155)
-        c.drawImage(art.letter, 807, 469, 110, 110)
-        c.drawImage(art.book, 546, 488, 129, 129)
+      } else if (id === 'rebirth') {
+        breakfast(c)
+        portrait(c, art.relief, 760, 648, 500, 'adult', 1.03)
+      } else if (id === 'outside') {
+        city(c, adult)
+        if (adult) {
+          glow(c, 915, 282, 420, '#ffcf8d32')
+          c.drawImage(art.letter, 1008, 259, 119, 119)
+        } else {
+          c.save()
+          c.translate(526, 315)
+          c.rotate(-0.07)
+          box(c, -46, -53, 92, 108, '#aca18d')
+          box(c, -23, -59, 46, 14, '#e5d7a994')
+          for (let j = 0; j < 6; j++) box(c, -33, -34 + j * 13, j % 3 ? 64 : 41, 3, '#564945')
+          c.restore()
+          c.drawImage(art.phone, 278, 311, 155, 155)
+          c.drawImage(art.letter, 807, 469, 110, 110)
+          c.drawImage(art.book, 546, 488, 129, 129)
+        }
       } else if (id === 'wound') {
         c.filter = 'brightness(1.85)'
         c.drawImage(art.lamp, -1508, -154, 3250, 1392)
         c.filter = 'none'
-        portrait(c, art.cheng, 1032, 753, 388, 'girl', 0.61)
+        portrait(c, art.adult, 1032, 753, 465, 'adult', 0.78)
         glow(c, 1008, 250, 257, '#fab98832')
       } else {
         c.filter = 'brightness(1.65)'
         c.drawImage(art.night, 20, -225, 3110, 1332)
         c.filter = 'none'
-        portrait(c, art.father, 1015, 772, 593, 'man', 0.12)
+        portrait(c, art.father, 1156, 746, 607, 'man', 0.14)
+        portrait(c, art.adult, 921, 758, 480, 'adult', 0.57)
         glow(c, 1008, 392, 292, '#e0362917')
       }
       if (id !== 'outside') veil(c, 0, 0, 1160, 0, '#090a10', '#090a10eb', '#070710ad', 'transparent')
@@ -636,9 +673,10 @@ export class Painter {
     const c = this.c,
       id = g.background
     if (!id) return
-    if (id !== this.current) {
-      this.current = id
-      this.backdrop(id)
+    const location = id === 'outside' && g.adult ? 'dawn' : id
+    if (location !== this.current) {
+      this.current = location
+      this.backdrop(id, g.adult)
       if (!g.opt.soft)
         document.querySelector('#world').animate([{ opacity: 0.06 }, { opacity: 1 }], { duration: 530 })
     }
@@ -657,7 +695,24 @@ export class Painter {
     c.drawImage(this.bg, 0, 0)
     if (id === 'outside' && g.therapyRoom) {
       clinic(c)
-      portrait(c, this.art.cheng, 571, 593, 360, 'girl', 0.8)
+      glow(c, 450, 235, 338, '#ffe0a433')
+      if (g.actor === '媽媽' || g.actor === '小芹') {
+        const mother = g.actor === '媽媽'
+        portrait(
+          c,
+          mother ? this.art.mother : this.art.friend,
+          839,
+          591,
+          mother ? 462 : 500,
+          'support',
+          0.89,
+        )
+      } else if (g.actor === '我・錄音' || g.actor === '媽媽・錄音') {
+        c.save()
+        c.globalAlpha = 0.55
+        portrait(c, this.art.xiaoan, 836, 586, 342, 'girl', 0.84)
+        c.restore()
+      }
       if (g.actor?.startsWith('爸爸')) {
         c.save()
         c.globalAlpha = 0.42
@@ -706,7 +761,7 @@ export class Painter {
       if (g.moving) c.rotate(0.03 * Math.sin(t * 14))
       portrait(
         c,
-        this.art.cheng,
+        this.art.xiaoan,
         0,
         0,
         h + (g.moving ? 2.5 * Math.sin(t * 21) : 0.7 * Math.sin(t * 3)),
@@ -748,14 +803,31 @@ export class Painter {
         box(c, 0, 0, W, H, 'rgba(11,17,40,' + g.s.sadness * 0.002 + ')')
       }
     }
-    if (id === 'outside' && g.mode === 'explore') {
-      portrait(c, this.art.cheng, 754, 696, 277, 'girl', 0.86)
+    if (id === 'outside' && g.adult && g.mode === 'talk' && !g.icon) {
+      const x = g.therapyRoom ? 382 : 698
+      glow(c, x, 264, 296, '#fde1ba33')
+      c.save()
+      c.shadowColor = '#1b111acd'
+      c.shadowBlur = 23
+      const h = 1090,
+        w = (h * this.art.adult.width) / this.art.adult.height
+      const face = g.full === '小安，妳已經可以從桌子底下出來了。' ? this.art.relief : this.art.adult
+      c.drawImage(face, x - w / 2, 44 + (soft ? 0 : 1.5 * Math.sin(t * 2.4)), w, h)
+      c.restore()
+    }
+    if (id === 'outside' && g.mode === 'explore' && g.adult) {
+      portrait(c, this.art.adult, 762, 698, 405, 'adult', 1)
+      if (g.s.decisions.support === 'mother') portrait(c, this.art.mother, 560, 695, 391, 'mother', 0.85)
+      if (g.s.decisions.support === 'friend') portrait(c, this.art.friend, 503, 705, 403, 'friend', 0.88)
+    }
+    if (id === 'outside' && g.mode === 'explore' && !g.adult) {
+      portrait(c, this.art.xiaoan, 754, 696, 277, 'girl', 0.86)
       if (g.s.decisions.company === 'mother') portrait(c, this.art.mother, 966, 696, 300, 'mother', 0.83)
       if (g.s.decisions.call) portrait(c, this.art.friend, 480, 709, 308, 'friend', 0.82)
     }
     if (id !== 'maze' && !soft) {
       for (const [x, y, r] of this.dust) {
-        if (id === 'outside' && !g.therapyRoom) {
+        if (id === 'outside' && !g.therapyRoom && !g.adult) {
           const v = (y + t * 320 * r) % H
           line(c, x, v, x - 6, v + 21 * r, '#d8edff33')
         } else dot(c, (x + t * r * 3) % W, (H + y - ((t * r * 4) % H)) % H, r * 0.81, '#ffedc64c')
@@ -792,7 +864,7 @@ export class Painter {
           ? 'mother'
           : g.actor === '聲音' || g.actor.startsWith('爸爸') || g.icon === 'book' || g.icon === 'dent'
             ? 'father'
-            : 'cheng'
+            : 'xiaoan'
         c.save()
         c.filter = 'blur(' + (g.s.chapter === 2 ? 11 : 5) + 'px) brightness(.19)'
         c.globalAlpha = 0.6
@@ -818,7 +890,7 @@ export class Painter {
           box(c, -264, -210, 528, 420, '#d8c7a6')
           c.drawImage(this.snapshot, -245, -192)
           portrait(c, this.art.mother, -141, 142, 299, 'mother', 1)
-          portrait(c, this.art.cheng, -38, 143, 226, 'girl', 1)
+          portrait(c, this.art.xiaoan, -38, 143, 226, 'girl', 1)
           portrait(c, this.art.father, 157, 141, 321, 'father', 1 - split * 0.73)
           box(c, -245, -192, 490, 352, '#92592423')
           c.restore()
@@ -830,7 +902,7 @@ export class Painter {
       }
       if (id === 'escape' && (!g.icon || g.icon === 'plan')) {
         if (g.actor === '媽媽' || g.actor === '我' || g.actor === '爸爸') {
-          const who = g.actor === '媽媽' ? 'mother' : g.actor === '爸爸' ? 'father' : 'cheng'
+          const who = g.actor === '媽媽' ? 'mother' : g.actor === '爸爸' ? 'father' : 'xiaoan'
           portrait(c, this.art[who], g.actor === '我' ? 470 : 968, 600, 490, who, 0.92)
         }
       }

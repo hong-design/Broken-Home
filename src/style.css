@@ -708,7 +708,7 @@ div.bag {
 .cast.father img {
   background: linear-gradient(to bottom, transparent, #b82c2c54);
 }
-.cast.cheng {
+.cast.xiaoan {
   color: #a5f1ec;
 }
 .cast.mother {
@@ -807,4 +807,67 @@ div.bag {
 }
 #alert {
   max-width: 330px;
+}
+
+.timeline {
+  position: absolute;
+  left: 57px;
+  top: 42px;
+  color: #f2c798;
+  font: 600 18px var(--serif);
+  letter-spacing: 4px;
+  border-left: 2px solid #e0a876;
+  padding: 3px 14px;
+  text-shadow: 0 1px 5px #171017;
+}
+.modal.clues {
+  width: 770px;
+  padding: 33px 49px;
+}
+.route-list > div {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  align-items: center;
+  border-top: 1px solid #84756152;
+  gap: 15px;
+  padding: 13px 0;
+  color: #d2cccc;
+  font: 18px/1.62 var(--sans);
+}
+.route-list strong {
+  font-weight: 500;
+  color: #e8b886;
+}
+.route-list .ready strong {
+  color: #9ddcce;
+}
+.modal.bag {
+  padding: 24px 45px;
+}
+.modal.bag h2 {
+  margin: 8px 0 14px;
+}
+.modal.bag .bag img {
+  height: 65px;
+}
+.modal.bag button[data-id='clues'] {
+  font-size: 18px;
+  color: #d6b88b;
+  margin: 7px 0;
+  padding: 9px;
+}
+.modal.bag .back {
+  margin-top: 5px;
+}
+[data-room='outside'][data-age='adult'] .point:not(.done) span {
+  display: block;
+}
+[data-room='outside'][data-age='adult'] .point.door span {
+  bottom: -43px;
+}
+[data-room='outside'][data-age='adult'] .loc h2 {
+  font-size: 30px;
+}
+[data-room='outside'][data-age='adult'][data-mode='talk'] .cinema {
+  background: linear-gradient(#140f183b, transparent 40%, #17142077 60%, #100e16f0 76%, #0a0a11);
 }
